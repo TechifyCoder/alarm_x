@@ -228,4 +228,16 @@
     <string name="spot_lower_accuracy">Lower accuracy mode</string>
     <string name="spot_min_cadence_label">Target cadence: %1$d steps/min</string>
     <string name="error_running_permission_denied">Running needs the physical activity permission.</string>
+
+    <string name="settings_height_label">Height (cm)</string>
+    <string name="settings_height_value">%1$d cm</string>
+    <string name="sensor_lab_path_plot_empty">Walk to plot path.</string>
+    <string name="sensor_lab_net_displacement">Net displacement: %1$s m</string>
+    <string name="sensor_lab_path_length">Path length: %1$s m</string>
+    <string name="straight_ring_progress">%1$d / %2$d m</string>
+    <string name="straight_hint_walk">Hold the phone in front of you. Walk out of the room in one direction.</string>
+    <string name="straight_circling_warning">You are going in circles. Walk in one direction.</string>
+    <string name="straight_compass_calibrate">Wave your phone in a figure 8.</string>
+    <string name="straight_steps_count">Steps: %1$d</string>
+    <string name="straight_heading_degrees">Heading: %1$d deg</string>
 </resources>

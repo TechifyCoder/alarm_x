@@ -85,6 +85,9 @@ fun SensorLabScreen(
     }
     val snapshot by sensorHub.state.collectAsStateWithLifecycle()
     val devConfig by AppContainer.devConfigStore.config.collectAsStateWithLifecycle(initialValue = null)
+    val userSettings by AppContainer.settingsStore.settings.collectAsStateWithLifecycle(
+        initialValue = com.riseup.alarm.data.UserSettings(),
+    )
 
     var showRationale by rememberSaveable { mutableStateOf(false) }
     var showPermanentDenied by rememberSaveable { mutableStateOf(false) }
@@ -92,6 +95,10 @@ fun SensorLabScreen(
 
     LaunchedEffect(devConfig) {
         devConfig?.let(sensorHub::updateDevConfig)
+    }
+
+    LaunchedEffect(userSettings.heightCm) {
+        sensorHub.updateHeightCm(userSettings.heightCm)
     }
 
     LaunchedEffect(snapshot.isListening) {
@@ -277,30 +284,11 @@ fun SensorLabScreen(
                 )
             }
 
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = colors.surface,
-                shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(width = 1.dp, color = colors.outline),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(RiseupSpacing.Space16),
-                    verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
-                ) {
-                    Text(
-                        text = stringResource(R.string.sensor_lab_path_plot_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.textPrimary,
-                    )
-                    Text(
-                        text = stringResource(R.string.sensor_lab_path_plot_body),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.textMuted,
-                    )
-                }
-            }
+            SensorLabPathPlotCard(
+                pathPoints = snapshot.pathPoints,
+                netDisplacementMeters = snapshot.netDisplacementMeters,
+                pathLengthMeters = snapshot.pathLengthMeters,
+            )
 
             DevConfigCard(
                 config = devConfig,

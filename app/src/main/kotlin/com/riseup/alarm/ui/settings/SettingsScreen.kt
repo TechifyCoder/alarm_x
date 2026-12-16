@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,10 +30,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.widget.Toast
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.data.Alarm
+import com.riseup.alarm.data.SettingsStore
+import com.riseup.alarm.data.UserSettings
 import com.riseup.alarm.diag.AppLog
 import com.riseup.alarm.engine.AlarmAudioPlayer
 import com.riseup.alarm.engine.TEST_ALARM_ID
@@ -40,6 +45,7 @@ import com.riseup.alarm.session.SessionReduction
 import com.riseup.alarm.ui.icons.ChevronRightOutlineIcon
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -63,6 +69,10 @@ fun SettingsScreen(
 
     var versionTapCount by rememberSaveable { mutableIntStateOf(0) }
     var developerUnlocked by rememberSaveable { mutableStateOf(false) }
+    val userSettings by AppContainer.settingsStore.settings.collectAsStateWithLifecycle(
+        initialValue = UserSettings(),
+    )
+    val heightScope = rememberCoroutineScope()
 
     Column(
         modifier = modifier
@@ -108,6 +118,53 @@ fun SettingsScreen(
                     text = versionName,
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.textMuted,
+                )
+            }
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = colors.surface,
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(width = 1.dp, color = colors.outline),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(RiseupSpacing.Space16),
+                verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_height_label),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.textPrimary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_height_value, userSettings.heightCm),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.textMuted,
+                    )
+                }
+                Slider(
+                    value = userSettings.heightCm.toFloat(),
+                    onValueChange = { raw ->
+                        val nextHeight = raw.roundToInt().coerceIn(
+                            SettingsStore.MIN_HEIGHT_CM,
+                            SettingsStore.MAX_HEIGHT_CM,
+                        )
+                        heightScope.launch { AppContainer.settingsStore.setHeightCm(nextHeight) }
+                    },
+                    valueRange = SettingsStore.MIN_HEIGHT_CM.toFloat()..SettingsStore.MAX_HEIGHT_CM.toFloat(),
+                    colors = SliderDefaults.colors(
+                        thumbColor = colors.accent,
+                        activeTrackColor = colors.accent,
+                        inactiveTrackColor = colors.outline,
+                    ),
                 )
             }
         }

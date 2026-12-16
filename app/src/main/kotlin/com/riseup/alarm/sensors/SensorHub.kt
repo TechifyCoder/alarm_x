@@ -5,10 +5,13 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import com.riseup.alarm.data.SettingsStore
 import com.riseup.alarm.diag.AppLog
 import com.riseup.alarm.diag.DevConfig
+import com.riseup.alarm.missions.PdrTracker
 import com.riseup.alarm.missions.SquatDetector
 import com.riseup.alarm.missions.SquatEvent
+import com.riseup.alarm.missions.computeStrideMeters
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -58,19 +61,33 @@ class AndroidSensorGateway(
         val sensor = manager.getDefaultSensor(type.toAndroidType()) ?: return false
 
         val rotationMatrix = if (type == SensorTypeKey.ROTATION_VECTOR) FloatArray(9) else null
+        val remappedMatrix = if (type == SensorTypeKey.ROTATION_VECTOR) FloatArray(9) else null
         val orientationAngles = if (type == SensorTypeKey.ROTATION_VECTOR) FloatArray(3) else null
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 val values = if (type == SensorTypeKey.ROTATION_VECTOR &&
                     rotationMatrix != null &&
+                    remappedMatrix != null &&
                     orientationAngles != null &&
                     event.values.size >= 3
                 ) {
                     SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
                     SensorManager.getOrientation(rotationMatrix, orientationAngles)
-                    val azimuthDeg = Math.toDegrees(orientationAngles[0].toDouble()).toFloat()
-                    floatArrayOf(normalizeDegrees(azimuthDeg))
+                    val flatDeg = normalizeDegrees(
+                        Math.toDegrees(orientationAngles[0].toDouble()).toFloat(),
+                    )
+                    SensorManager.remapCoordinateSystem(
+                        rotationMatrix,
+                        SensorManager.AXIS_X,
+                        SensorManager.AXIS_Z,
+                        remappedMatrix,
+                    )
+                    SensorManager.getOrientation(remappedMatrix, orientationAngles)
+                    val uprightDeg = normalizeDegrees(
+                        Math.toDegrees(orientationAngles[0].toDouble()).toFloat(),
+                    )
+                    floatArrayOf(flatDeg, uprightDeg)
                 } else {
                     event.values.copyOf()
                 }
@@ -137,8 +154,15 @@ class SensorHub(
     private var latestGyroMag = 0f
     private var latestUprightTiltDeg = 0f
     private var headingSmoothSteps = DevConfig.DEFAULT_HEADING_SMOOTH_STEPS
+    private var heightCm = SettingsStore.DEFAULT_HEIGHT_CM
+    private var strideFactor = DevConfig.DEFAULT_STRIDE_FACTOR
+    private val headingProvider = HeadingProvider()
     private val squatDetector = SquatDetector()
     private val stepFilter = StepFilter()
+    private val accelStepFallback = AccelStepFallbackDetector()
+    private val pdrTracker = PdrTracker(
+        strideMeters = computeStrideMeters(heightCm, strideFactor),
+    )
     private var isListeningInternal = false
 
     private val _state = MutableStateFlow(
@@ -161,10 +185,22 @@ class SensorHub(
         }
     }
 
+    fun updateHeightCm(heightCm: Int) {
+        synchronized(lock) {
+            this.heightCm = heightCm.coerceIn(
+                SettingsStore.MIN_HEIGHT_CM,
+                SettingsStore.MAX_HEIGHT_CM,
+            )
+            pdrTracker.updateStrideMeters(computeStrideMeters(this.heightCm, strideFactor))
+        }
+    }
+
     fun updateDevConfig(config: DevConfig) {
         val safe = config.clamped()
         synchronized(lock) {
             headingSmoothSteps = safe.headingSmoothSteps
+            strideFactor = safe.strideFactor
+            pdrTracker.updateStrideMeters(computeStrideMeters(heightCm, strideFactor))
             squatDetector.updateConfig(
                 minCycleMs = safe.squatMinCycleMs,
                 maxCycleMs = safe.squatMaxCycleMs,
@@ -186,8 +222,11 @@ class SensorHub(
             val availability = gateway.availableSensors()
             cadenceWindow.reset()
             headingSmoother.reset()
+            headingProvider.reset()
             squatDetector.reset()
             stepFilter.reset()
+            accelStepFallback.reset()
+            pdrTracker.reset()
             gravityX = 0f
             gravityY = 0f
             gravityZ = 0f
@@ -235,6 +274,8 @@ class SensorHub(
             isListeningInternal = false
             squatDetector.reset()
             stepFilter.reset()
+            accelStepFallback.reset()
+            headingProvider.reset()
             _state.update {
                 it.copy(
                     isListening = false,
@@ -251,15 +292,26 @@ class SensorHub(
         synchronized(lock) {
             if (!isListeningInternal) return
             val nowMs = clockMillis()
-            stepFilter.flushReady(nowMs)
+            flushStepsLocked(nowMs)
             val spm = cadenceWindow.cadenceSpm(nowMs)
             _state.update {
                 it.copy(
                     cadenceSpm = spm,
                     acceptedSteps = stepFilter.acceptedCount,
                     rejectedSteps = stepFilter.rejectedCount,
+                    pathPoints = pdrTracker.pathPoints,
+                    netDisplacementMeters = pdrTracker.netDisplacement,
+                    pathLengthMeters = pdrTracker.pathLength,
                 )
             }
+        }
+    }
+
+    private fun flushStepsLocked(nowMs: Long) {
+        val accepted = stepFilter.flushReady(nowMs)
+        for (@Suppress("UNUSED_VARIABLE") stepMs in accepted) {
+            val heading = headingProvider.sampleAtAcceptedStep(headingSmoothSteps)
+            pdrTracker.recordStep(heading)
         }
     }
 
@@ -292,6 +344,7 @@ class SensorHub(
                         gravityY = sample.values[1]
                         gravityZ = sample.values[2]
                         hasGravityEstimate = true
+                        headingProvider.onGravityZ(gravityZ)
                         val tilt = phoneTiltDegrees(gravityX, gravityY, gravityZ)
                         latestUprightTiltDeg = uprightTiltDegrees(gravityX, gravityY, gravityZ)
                         _state.update { it.copy(phoneTiltDegrees = tilt) }
@@ -312,9 +365,28 @@ class SensorHub(
                             gravityY = alpha * gravityY + (1f - alpha) * sample.values[1]
                             gravityZ = alpha * gravityZ + (1f - alpha) * sample.values[2]
                         }
+                        headingProvider.onGravityZ(gravityZ)
                         val tilt = phoneTiltDegrees(gravityX, gravityY, gravityZ)
                         latestUprightTiltDeg = uprightTiltDegrees(gravityX, gravityY, gravityZ)
                         _state.update { it.copy(phoneTiltDegrees = tilt) }
+                    }
+                    if (availability[SensorTypeKey.STEP_DETECTOR] != true && sample.values.size >= 3) {
+                        val peakTs = accelStepFallback.consumeAccel(
+                            sample.timestampMillis,
+                            sample.values[0],
+                            sample.values[1],
+                            sample.values[2],
+                        )
+                        if (peakTs != null) {
+                            cadenceWindow.recordStep(peakTs)
+                            stepFilter.submitStep(peakTs)
+                            _state.update { current ->
+                                current.copy(
+                                    stepsTotal = current.stepsTotal + 1,
+                                    cadenceSpm = cadenceWindow.cadenceSpm(sample.timestampMillis),
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -329,7 +401,7 @@ class SensorHub(
                             gz = gravityZ,
                         )
                         stepFilter.onVerticalAccelSample(sample.timestampMillis, vertical)
-                        stepFilter.flushReady(sample.timestampMillis)
+                        flushStepsLocked(sample.timestampMillis)
                         val event = if (hasGravityEstimate) {
                             squatDetector.consume(
                                 tMs = sample.timestampMillis,
@@ -358,6 +430,9 @@ class SensorHub(
                                 lastSquatRejectReason = nextReject,
                                 acceptedSteps = stepFilter.acceptedCount,
                                 rejectedSteps = stepFilter.rejectedCount,
+                                pathPoints = pdrTracker.pathPoints,
+                                netDisplacementMeters = pdrTracker.netDisplacement,
+                                pathLengthMeters = pdrTracker.pathLength,
                             )
                         }
                     }
@@ -368,12 +443,15 @@ class SensorHub(
                         val mag = gyroMagnitude(sample.values[0], sample.values[1], sample.values[2])
                         latestGyroMag = mag
                         stepFilter.onGyroSample(sample.timestampMillis, mag)
-                        stepFilter.flushReady(sample.timestampMillis)
+                        flushStepsLocked(sample.timestampMillis)
                         _state.update {
                             it.copy(
                                 gyroMagnitude = mag,
                                 acceptedSteps = stepFilter.acceptedCount,
                                 rejectedSteps = stepFilter.rejectedCount,
+                                pathPoints = pdrTracker.pathPoints,
+                                netDisplacementMeters = pdrTracker.netDisplacement,
+                                pathLengthMeters = pdrTracker.pathLength,
                             )
                         }
                     }
@@ -381,12 +459,14 @@ class SensorHub(
 
                 SensorTypeKey.ROTATION_VECTOR -> {
                     if (sample.values.isNotEmpty()) {
-                        val smoothed = headingSmoother.add(sample.values[0], headingSmoothSteps)
-                        val accuracyLabel = accuracyFromAndroidValue(sample.accuracy)
+                        val flat = sample.values[0]
+                        val upright = if (sample.values.size >= 2) sample.values[1] else flat
+                        val selected = headingProvider.onRotationAzimuths(flat, upright, sample.accuracy)
+                        val smoothed = headingSmoother.add(selected, headingSmoothSteps)
                         _state.update {
                             it.copy(
                                 headingDegrees = smoothed,
-                                headingAccuracy = accuracyLabel,
+                                headingAccuracy = headingProvider.accuracy,
                             )
                         }
                     }

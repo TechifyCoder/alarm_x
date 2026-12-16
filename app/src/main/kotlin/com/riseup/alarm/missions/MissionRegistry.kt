@@ -77,13 +77,23 @@ object MissionRegistry {
         )
     }
 
+    private val straightRunningRunner: MissionRunner = { config, startProgressJson, onProgress, onComplete ->
+        val runningConfig = config as? MissionConfig.Running
+            ?: MissionConfig.Running(mode = RunningMode.STRAIGHT, targetMeters = 50, targetSteps = 80)
+        StraightRunningMissionRunner(
+            config = runningConfig,
+            startProgressJson = startProgressJson,
+            onProgress = onProgress,
+            onComplete = onComplete,
+        )
+    }
+
     fun runnerFor(config: MissionConfig): MissionRunner = when (config) {
         is MissionConfig.Maths -> mathsRunner
         is MissionConfig.Squats -> squatsRunner
-        is MissionConfig.Running -> if (config.mode == RunningMode.SPOT) {
-            spotRunningRunner
-        } else {
-            mathsRunner
+        is MissionConfig.Running -> when (config.mode) {
+            RunningMode.SPOT -> spotRunningRunner
+            RunningMode.STRAIGHT -> straightRunningRunner
         }
     }
 }

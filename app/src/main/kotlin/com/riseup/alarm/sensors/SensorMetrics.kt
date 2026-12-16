@@ -1,6 +1,7 @@
 package com.riseup.alarm.sensors
 
 import com.riseup.alarm.diag.DevConfig
+import com.riseup.alarm.missions.PdrPoint
 import com.riseup.alarm.missions.SquatPhase
 import com.riseup.alarm.missions.SquatRejectReason
 import java.util.Locale
@@ -43,6 +44,9 @@ data class SensorSnapshot(
     val lastSquatRejectReason: SquatRejectReason? = null,
     val acceptedSteps: Int = 0,
     val rejectedSteps: Int = 0,
+    val pathPoints: List<PdrPoint> = listOf(PdrPoint(0f, 0f)),
+    val netDisplacementMeters: Float = 0f,
+    val pathLengthMeters: Float = 0f,
 ) {
     val hasStepFallbackWarning: Boolean
         get() = availability[SensorTypeKey.STEP_DETECTOR] != true &&
@@ -121,7 +125,8 @@ class CircularHeadingSmoother {
 fun normalizeDegrees(degrees: Float): Float {
     if (degrees.isNaN() || degrees.isInfinite()) return 0f
     val mod = degrees % 360f
-    return if (mod < 0f) mod + 360f else mod
+    val nonNegative = if (mod < 0f) mod + 360f else mod
+    return if (nonNegative >= 360f || nonNegative == -0.0f) 0f else nonNegative
 }
 
 fun gyroMagnitude(x: Float, y: Float, z: Float): Float =
