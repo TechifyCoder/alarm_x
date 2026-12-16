@@ -138,6 +138,7 @@ class SensorHub(
     private var latestUprightTiltDeg = 0f
     private var headingSmoothSteps = DevConfig.DEFAULT_HEADING_SMOOTH_STEPS
     private val squatDetector = SquatDetector()
+    private val stepFilter = StepFilter()
     private var isListeningInternal = false
 
     private val _state = MutableStateFlow(
@@ -171,6 +172,11 @@ class SensorHub(
                 maxTiltDeg = safe.squatTiltMaxDeg,
                 threshold = safe.squatMinPeak,
             )
+            stepFilter.updateConfig(
+                stepMinIntervalMs = safe.stepMinIntervalMs,
+                stepGyroMax = safe.stepGyroMax,
+                stepAccelMin = safe.stepAccelMin,
+            )
         }
     }
 
@@ -181,6 +187,7 @@ class SensorHub(
             cadenceWindow.reset()
             headingSmoother.reset()
             squatDetector.reset()
+            stepFilter.reset()
             gravityX = 0f
             gravityY = 0f
             gravityZ = 0f
@@ -227,6 +234,7 @@ class SensorHub(
             gateway.unregisterAll()
             isListeningInternal = false
             squatDetector.reset()
+            stepFilter.reset()
             _state.update {
                 it.copy(
                     isListening = false,
@@ -242,8 +250,16 @@ class SensorHub(
     fun tickCadence() {
         synchronized(lock) {
             if (!isListeningInternal) return
-            val spm = cadenceWindow.cadenceSpm(clockMillis())
-            _state.update { it.copy(cadenceSpm = spm) }
+            val nowMs = clockMillis()
+            stepFilter.flushReady(nowMs)
+            val spm = cadenceWindow.cadenceSpm(nowMs)
+            _state.update {
+                it.copy(
+                    cadenceSpm = spm,
+                    acceptedSteps = stepFilter.acceptedCount,
+                    rejectedSteps = stepFilter.rejectedCount,
+                )
+            }
         }
     }
 
@@ -259,6 +275,7 @@ class SensorHub(
                     }
                     repeat(stepDelta) {
                         cadenceWindow.recordStep(sample.timestampMillis)
+                        stepFilter.submitStep(sample.timestampMillis)
                     }
                     val spm = cadenceWindow.cadenceSpm(sample.timestampMillis)
                     _state.update { current ->
@@ -311,6 +328,8 @@ class SensorHub(
                             gy = gravityY,
                             gz = gravityZ,
                         )
+                        stepFilter.onVerticalAccelSample(sample.timestampMillis, vertical)
+                        stepFilter.flushReady(sample.timestampMillis)
                         val event = if (hasGravityEstimate) {
                             squatDetector.consume(
                                 tMs = sample.timestampMillis,
@@ -337,6 +356,8 @@ class SensorHub(
                                 squatPhase = squatDetector.phase,
                                 squatRepsInLab = nextReps,
                                 lastSquatRejectReason = nextReject,
+                                acceptedSteps = stepFilter.acceptedCount,
+                                rejectedSteps = stepFilter.rejectedCount,
                             )
                         }
                     }
@@ -346,7 +367,15 @@ class SensorHub(
                     if (sample.values.size >= 3) {
                         val mag = gyroMagnitude(sample.values[0], sample.values[1], sample.values[2])
                         latestGyroMag = mag
-                        _state.update { it.copy(gyroMagnitude = mag) }
+                        stepFilter.onGyroSample(sample.timestampMillis, mag)
+                        stepFilter.flushReady(sample.timestampMillis)
+                        _state.update {
+                            it.copy(
+                                gyroMagnitude = mag,
+                                acceptedSteps = stepFilter.acceptedCount,
+                                rejectedSteps = stepFilter.rejectedCount,
+                            )
+                        }
                     }
                 }
 

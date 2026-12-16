@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.riseup.alarm.data.MathsDifficulty
 import com.riseup.alarm.data.MissionConfig
+import com.riseup.alarm.data.RunningMode
 import com.riseup.alarm.diag.AppLog
 
 const val ERROR_MISSION_FALLBACK = "E_MISSION_FALLBACK"
@@ -65,9 +66,24 @@ object MissionRegistry {
         )
     }
 
+    private val spotRunningRunner: MissionRunner = { config, startProgressJson, onProgress, onComplete ->
+        val runningConfig = config as? MissionConfig.Running
+            ?: MissionConfig.Running(mode = RunningMode.SPOT, targetMeters = 50, targetSteps = 80)
+        SpotRunningMissionRunner(
+            config = runningConfig,
+            startProgressJson = startProgressJson,
+            onProgress = onProgress,
+            onComplete = onComplete,
+        )
+    }
+
     fun runnerFor(config: MissionConfig): MissionRunner = when (config) {
         is MissionConfig.Maths -> mathsRunner
         is MissionConfig.Squats -> squatsRunner
-        is MissionConfig.Running -> mathsRunner
+        is MissionConfig.Running -> if (config.mode == RunningMode.SPOT) {
+            spotRunningRunner
+        } else {
+            mathsRunner
+        }
     }
 }

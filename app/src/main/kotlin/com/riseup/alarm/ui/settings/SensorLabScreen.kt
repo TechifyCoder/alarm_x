@@ -368,6 +368,14 @@ private fun LiveTelemetryCard(
                 value = snapshot.stepsTotal.toString(),
             )
             MetricRow(
+                label = stringResource(R.string.sensor_lab_steps_accepted),
+                value = snapshot.acceptedSteps.toString(),
+            )
+            MetricRow(
+                label = stringResource(R.string.sensor_lab_steps_rejected),
+                value = snapshot.rejectedSteps.toString(),
+            )
+            MetricRow(
                 label = stringResource(R.string.sensor_lab_cadence),
                 value = stringResource(R.string.sensor_lab_cadence_value, formatOneDecimal(snapshot.cadenceSpm)),
             )

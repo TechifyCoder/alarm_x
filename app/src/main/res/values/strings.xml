@@ -218,4 +218,14 @@
     <string name="squat_reject_shaking">Shaking</string>
     <string name="squat_reject_tilted">Tilted</string>
     <string name="squat_reject_weak">Weak</string>
+
+    <string name="sensor_lab_steps_accepted">Accepted steps</string>
+    <string name="sensor_lab_steps_rejected">Rejected steps</string>
+    <string name="spot_ring_progress">%1$d / %2$d steps</string>
+    <string name="spot_cadence_meter">Cadence %1$d steps/min</string>
+    <string name="spot_hint_run">Run on the spot. Lift your knees.</string>
+    <string name="spot_hint_keep_running">Keep running on the spot.</string>
+    <string name="spot_lower_accuracy">Lower accuracy mode</string>
+    <string name="spot_min_cadence_label">Target cadence: %1$d steps/min</string>
+    <string name="error_running_permission_denied">Running needs the physical activity permission.</string>
 </resources>

@@ -52,6 +52,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.data.AlarmValidationError
+import com.riseup.alarm.data.MissionConfig
 import com.riseup.alarm.ui.icons.ArrowBackOutlineIcon
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
@@ -79,6 +80,18 @@ fun EditAlarmScreen(
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
     var showMissionSheet by rememberSaveable { mutableStateOf(false) }
     var useKeypadInput by rememberSaveable { mutableStateOf(false) }
+
+    val hasRunningMission = uiState.draft?.missions?.any { it is MissionConfig.Running } == true
+    val runningSaveGate = rememberRunningPermissionSaveState(
+        hasRunningMission = hasRunningMission,
+        onProceedSave = viewModel::save,
+    )
+
+    LaunchedEffect(hasRunningMission) {
+        if (!hasRunningMission) {
+            runningSaveGate.clearBlockedError()
+        }
+    }
 
     val handleBack = {
         if (uiState.hasChanges && !uiState.isSaving) {
@@ -167,8 +180,13 @@ fun EditAlarmScreen(
                             if (uiState.saveBlocked) {
                                 ValidationBanner(message = stringResource(R.string.error_save_blocked))
                             }
+                            if (runningSaveGate.permissionBlockedError) {
+                                ValidationBanner(
+                                    message = stringResource(R.string.error_running_permission_denied),
+                                )
+                            }
                             Button(
-                                onClick = viewModel::save,
+                                onClick = runningSaveGate.onSaveClick,
                                 enabled = !uiState.isSaving,
                                 modifier = Modifier
                                     .fillMaxWidth()

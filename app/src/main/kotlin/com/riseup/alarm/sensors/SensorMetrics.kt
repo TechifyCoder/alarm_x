@@ -41,6 +41,8 @@ data class SensorSnapshot(
     val squatPhase: SquatPhase = SquatPhase.IDLE,
     val squatRepsInLab: Int = 0,
     val lastSquatRejectReason: SquatRejectReason? = null,
+    val acceptedSteps: Int = 0,
+    val rejectedSteps: Int = 0,
 ) {
     val hasStepFallbackWarning: Boolean
         get() = availability[SensorTypeKey.STEP_DETECTOR] != true &&
