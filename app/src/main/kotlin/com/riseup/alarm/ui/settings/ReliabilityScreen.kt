@@ -81,6 +81,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ReliabilityScreen(
     onBack: () -> Unit,
+    onOpenShieldGuide: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = RiseupThemeTokens.colors
@@ -270,9 +271,27 @@ fun ReliabilityScreen(
                                                 }
                                             }
                                         }
+                                        ReliabilityItemId.ACCESSIBILITY_SHIELD -> onOpenShieldGuide()
                                         else -> openSettingsFixForItem(context, item.itemId)
                                     }
                                 },
+                            )
+                        }
+                        HorizontalDivider(thickness = 1.dp, color = colors.outline)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.reliability_other_accessibility_apps,
+                                    currentSnapshot.otherAccessibilityServices.size,
+                                ),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colors.textMuted,
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
@@ -491,6 +510,7 @@ private fun ReliabilityCheckRow(
         ReliabilityItemId.BATTERY -> R.string.reliability_item_battery
         ReliabilityItemId.AUTOSTART -> R.string.reliability_item_autostart
         ReliabilityItemId.ACTIVITY -> R.string.reliability_item_activity
+        ReliabilityItemId.ACCESSIBILITY_SHIELD -> R.string.reliability_item_shield_accessibility
     }
     val chipTextRes = when (item.status) {
         ReliabilityStatus.OK -> R.string.reliability_chip_ok

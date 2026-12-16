@@ -24,6 +24,12 @@ import com.riseup.alarm.reliability.ReliabilityStore
 import com.riseup.alarm.reliability.riseupReliabilityDataStore
 import com.riseup.alarm.session.SessionRepository
 import com.riseup.alarm.session.riseupSessionDataStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 object AppContainer {
     lateinit var db: RiseupDatabase
@@ -64,6 +70,8 @@ object AppContainer {
     lateinit var shieldCoordinator: ShieldCoordinator
         private set
 
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     fun init(context: Context) {
         if (::db.isInitialized) return
         val appContext = context.applicationContext
@@ -81,8 +89,22 @@ object AppContainer {
         alarmMetaStore = AlarmMetaStore(appContext.riseupAlarmMetaDataStore)
         devConfigStore = DevConfigStore(appContext.riseupDevConfigDataStore)
         reliabilityStore = ReliabilityStore(appContext.riseupReliabilityDataStore)
+        shieldCoordinator = ShieldCoordinator()
+        appScope.launch {
+            settingsStore.settings
+                .map { it.shieldDuringAlarms }
+                .distinctUntilChanged()
+                .collect { enabled ->
+                    shieldCoordinator.setShieldSettingEnabled(enabled)
+                }
+        }
         reliabilityChecker = ReliabilityChecker(
-            signalReader = AndroidReliabilitySignalReader(appContext),
+            signalReader = AndroidReliabilitySignalReader(
+                context = appContext,
+                onOtherAccessibilityServices = { services ->
+                    shieldCoordinator.updateOtherAccessibilityServices(services)
+                },
+            ),
             reliabilityStore = reliabilityStore,
             alarmRepository = alarmRepository,
         )
@@ -97,6 +119,5 @@ object AppContainer {
             sessionRepository = sessionRepository,
             startRingingService = { alarmId -> AlarmRingingService.start(appContext, alarmId) },
         )
-        shieldCoordinator = ShieldCoordinator()
     }
 }

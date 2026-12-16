@@ -50,6 +50,7 @@ import com.riseup.alarm.ui.settings.DiagnosticsScreen
 import com.riseup.alarm.ui.settings.ReliabilityScreen
 import com.riseup.alarm.ui.settings.SensorLabScreen
 import com.riseup.alarm.ui.settings.SettingsScreen
+import com.riseup.alarm.ui.settings.ShieldGuideScreen
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
 
@@ -152,6 +153,16 @@ fun RiseupNavigation(
                             backStack.add(HomeRoute)
                             backStack.add(ReliabilityRoute)
                         },
+                        onOpenShieldGuide = {
+                            backStack.clear()
+                            backStack.add(HomeRoute)
+                            backStack.add(ShieldGuideRoute)
+                        },
+                        onOpenReliability = {
+                            backStack.clear()
+                            backStack.add(HomeRoute)
+                            backStack.add(ReliabilityRoute)
+                        },
                     )
                 }
                 entry<HomeRoute> {
@@ -181,6 +192,16 @@ fun RiseupNavigation(
                 }
                 entry<ReliabilityRoute> {
                     ReliabilityScreen(
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeLastOrNull()
+                            }
+                        },
+                        onOpenShieldGuide = { backStack.add(ShieldGuideRoute) },
+                    )
+                }
+                entry<ShieldGuideRoute> {
+                    ShieldGuideScreen(
                         onBack = {
                             if (backStack.size > 1) {
                                 backStack.removeLastOrNull()

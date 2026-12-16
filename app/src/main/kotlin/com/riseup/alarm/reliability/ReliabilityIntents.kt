@@ -60,6 +60,11 @@ fun buildBatteryOptimizationIntent(packageName: String): Intent =
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
+fun buildAccessibilitySettingsIntent(): Intent =
+    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
 fun <T> launchTargetsWithFallback(
     targets: List<T>,
     starter: (T) -> Unit,

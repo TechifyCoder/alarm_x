@@ -20,6 +20,7 @@ data class UserSettings(
     val onboardingDone: Boolean = false,
     val amoledBlack: Boolean = false,
     val heightCm: Int = SettingsStore.DEFAULT_HEIGHT_CM,
+    val shieldDuringAlarms: Boolean = true,
 )
 
 class SettingsStore(
@@ -31,6 +32,7 @@ class SettingsStore(
             amoledBlack = prefs[KEY_AMOLED_BLACK] ?: false,
             heightCm = (prefs[KEY_HEIGHT_CM] ?: DEFAULT_HEIGHT_CM)
                 .coerceIn(MIN_HEIGHT_CM, MAX_HEIGHT_CM),
+            shieldDuringAlarms = prefs[KEY_SHIELD_DURING_ALARMS] ?: true,
         )
     }
 
@@ -53,6 +55,12 @@ class SettingsStore(
         }
     }
 
+    suspend fun setShieldDuringAlarms(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_SHIELD_DURING_ALARMS] = enabled
+        }
+    }
+
     companion object {
         const val DEFAULT_HEIGHT_CM = 170
         const val MIN_HEIGHT_CM = 120
@@ -61,5 +69,6 @@ class SettingsStore(
         private val KEY_ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         private val KEY_AMOLED_BLACK = booleanPreferencesKey("amoled_black")
         private val KEY_HEIGHT_CM = intPreferencesKey("height_cm")
+        private val KEY_SHIELD_DURING_ALARMS = booleanPreferencesKey("shield_during_alarms")
     }
 }

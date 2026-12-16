@@ -15,6 +15,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -169,6 +171,51 @@ fun SettingsScreen(
                         thumbColor = colors.accent,
                         activeTrackColor = colors.accent,
                         inactiveTrackColor = colors.outline,
+                    ),
+                )
+            }
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = colors.surface,
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(width = 1.dp, color = colors.outline),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .padding(horizontal = RiseupSpacing.Space16, vertical = RiseupSpacing.Space8),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_shield_during_alarms),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.textPrimary,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = RiseupSpacing.Space12),
+                )
+                Switch(
+                    checked = userSettings.shieldDuringAlarms,
+                    onCheckedChange = { enabled ->
+                        AppContainer.shieldCoordinator.setShieldSettingEnabled(
+                            enabled = enabled,
+                            fromUserAction = true,
+                        )
+                        heightScope.launch {
+                            AppContainer.settingsStore.setShieldDuringAlarms(enabled)
+                        }
+                    },
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = colors.onAccent,
+                        checkedTrackColor = colors.accent,
+                        checkedBorderColor = colors.accent,
+                        uncheckedThumbColor = colors.textMuted,
+                        uncheckedTrackColor = colors.surfaceHigh,
+                        uncheckedBorderColor = colors.outline,
                     ),
                 )
             }

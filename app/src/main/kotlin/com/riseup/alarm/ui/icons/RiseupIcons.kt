@@ -316,3 +316,46 @@ fun MinusOutlineIcon(
         )
     }
 }
+
+/** Rounded-outline checkbox icon drawn directly in Compose. */
+@Composable
+fun CheckboxOutlineIcon(
+    checked: Boolean,
+    boxTint: Color,
+    checkTint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(IconSize)) {
+        val strokeWidth = IconStrokeWidth.toPx()
+        val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val inset = size.minDimension * 0.16f
+        val boxSize = size.minDimension - (inset * 2f)
+        val corner = size.minDimension * 0.16f
+
+        drawRoundRect(
+            color = boxTint,
+            topLeft = Offset(inset, inset),
+            size = Size(boxSize, boxSize),
+            cornerRadius = CornerRadius(corner, corner),
+            style = stroke,
+        )
+        if (checked) {
+            val w = size.width
+            val h = size.height
+            drawLine(
+                color = checkTint,
+                start = Offset(w * 0.30f, h * 0.52f),
+                end = Offset(w * 0.44f, h * 0.66f),
+                strokeWidth = strokeWidth,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = checkTint,
+                start = Offset(w * 0.44f, h * 0.66f),
+                end = Offset(w * 0.70f, h * 0.36f),
+                strokeWidth = strokeWidth,
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+}

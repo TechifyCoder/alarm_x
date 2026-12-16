@@ -11,11 +11,14 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.telecom.TelecomManager
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.MainActivity
+import com.riseup.alarm.R
 import com.riseup.alarm.diag.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +37,9 @@ class RiseupAccessibilityService : AccessibilityService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var sessionObserverJob: Job? = null
     private var verificationJob: Job? = null
+    private var overlayController: ShieldGuardOverlayController? = null
     private var lastInterventionAtMs: Long = 0L
+    private var lastPackageRefreshMs: Long = 0L
     private var lostLogged: Boolean = false
     private var cachedSettingsPackages: Set<String> = ShieldEnvironment.DEFAULT_SETTINGS_PACKAGES
     private var cachedImePackages: Set<String> = emptySet()
@@ -44,8 +49,11 @@ class RiseupAccessibilityService : AccessibilityService() {
         AppContainer.init(applicationContext)
         isServiceConnected = true
         lostLogged = false
+        initOverlayController()
         ensureFallbackServiceInfo()
         refreshCachedPackages()
+        val inspection = AccessibilityInspector.inspect(applicationContext)
+        AppContainer.shieldCoordinator.updateOtherAccessibilityServices(inspection.otherAccessibilityServices)
         startSessionObserver()
         AppLog.log("I", SHIELD_SERVICE_TAG, "shield service connected")
     }
@@ -69,7 +77,10 @@ class RiseupAccessibilityService : AccessibilityService() {
         }
 
         val sessionState = AppContainer.sessionRepository.session.value.state
-        if (!isEnforcedSessionState(sessionState)) return
+        if (!isEnforcedSessionState(sessionState)) {
+            overlayController?.dismiss()
+            return
+        }
 
         val env = currentEnvironment()
         val callActive = currentCallActive()
@@ -85,6 +96,7 @@ class RiseupAccessibilityService : AccessibilityService() {
                 env = env,
             )
             if (verdict == ShieldVerdict.SUSPEND) {
+                overlayController?.dismiss()
                 verificationJob?.cancel()
                 return
             }
@@ -94,19 +106,26 @@ class RiseupAccessibilityService : AccessibilityService() {
                 return
             }
         }
+        if (isOwnPackageInFront()) {
+            overlayController?.onMainActivityInFront()
+        }
     }
 
     override fun onInterrupt() {
         verificationJob?.cancel()
+        overlayController?.releaseAll()
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        overlayController?.releaseAll()
         logIfLostMidSession()
         isServiceConnected = false
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
+        overlayController?.releaseAll()
+        overlayController = null
         logIfLostMidSession()
         isServiceConnected = false
         verificationJob?.cancel()
@@ -118,9 +137,8 @@ class RiseupAccessibilityService : AccessibilityService() {
     private fun logIfLostMidSession() {
         if (lostLogged) return
         val state = runCatching { AppContainer.sessionRepository.session.value.state }.getOrNull()
-        if (state != null && isEnforcedSessionState(state)) {
+        if (AppContainer.shieldCoordinator.logServiceLostIfEnforced(state)) {
             lostLogged = true
-            AppLog.log("W", SHIELD_SERVICE_TAG, LOG_SHIELD_LOST)
         }
     }
 
@@ -131,6 +149,7 @@ class RiseupAccessibilityService : AccessibilityService() {
                 AppContainer.shieldCoordinator.onSessionStateChanged(session.state)
                 if (!isEnforcedSessionState(session.state)) {
                     verificationJob?.cancel()
+                    overlayController?.dismiss()
                 }
             }
         }
@@ -163,14 +182,29 @@ class RiseupAccessibilityService : AccessibilityService() {
                         list += pkg to cls
                     }
                 } finally {
-                    runCatching { root.recycle() }
+                    recycleCompat(root)
                 }
             }
         }
         return list
     }
 
+    private fun initOverlayController() {
+        if (overlayController != null) return
+        val windowManager = getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
+        overlayController = ShieldGuardOverlayController(
+            host = AndroidShieldOverlayHost(
+                context = this,
+                windowManager = windowManager,
+                overlayText = getString(R.string.shield_guard_overlay_text),
+            ),
+            timer = HandlerOverlayTimer(),
+            maxDurationMs = GUARD_OVERLAY_MAX_MS,
+        )
+    }
+
     private fun enforceThreatAction(pkg: String?, threat: ShieldThreatAction) {
+        overlayController?.onBlock()
         val now = System.currentTimeMillis()
         if ((now - lastInterventionAtMs) < INTERVENTION_COOLDOWN_MS) return
         lastInterventionAtMs = now
@@ -234,7 +268,7 @@ class RiseupAccessibilityService : AccessibilityService() {
                 try {
                     if (root.packageName?.toString() == packageName) return true
                 } finally {
-                    runCatching { root.recycle() }
+                    recycleCompat(root)
                 }
             }
         }
@@ -251,7 +285,10 @@ class RiseupAccessibilityService : AccessibilityService() {
         val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         val telecomManager = getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
         val defaultDialer = runCatching { telecomManager?.defaultDialerPackage }.getOrNull()
-        refreshCachedPackages()
+        val now = System.currentTimeMillis()
+        if ((now - lastPackageRefreshMs) >= PACKAGE_CACHE_TTL_MS) {
+            refreshCachedPackages()
+        }
         return ShieldEnvironment(
             ownPackage = packageName,
             enabledImePackages = cachedImePackages,
@@ -289,11 +326,20 @@ class RiseupAccessibilityService : AccessibilityService() {
             }
         }
         cachedSettingsPackages = resolved
+        lastPackageRefreshMs = System.currentTimeMillis()
+    }
+
+    private fun recycleCompat(node: AccessibilityNodeInfo) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            @Suppress("DEPRECATION")
+            runCatching { node.recycle() }
+        }
     }
 
     companion object {
         private const val SHIELD_SERVICE_TAG = "ShieldService"
         private const val INTERVENTION_COOLDOWN_MS = 150L
+        private const val PACKAGE_CACHE_TTL_MS = 30_000L
         private const val RELAUNCH_VERIFY_DELAY_MS = 400L
         private const val GLOBAL_ACTION_STEP_DELAY_MS = 80L
         const val LOG_SHIELD_LOST = "shield service lost"

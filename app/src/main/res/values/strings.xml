@@ -283,4 +283,16 @@
     <string name="developer_shield_test_active">Shield test mode (2 min active)</string>
     <string name="developer_shield_test_started">Shield test mode active for 2 min.</string>
     <string name="developer_shield_test_stopped">Shield test mode off.</string>
+    <string name="title_shield_guide">Turn on the shield</string>
+    <string name="shield_guide_disclosure">Riseup uses accessibility only to keep the alarm screen in front. It never reads your screen content.</string>
+    <string name="shield_guide_understand">I understand</string>
+    <string name="shield_guide_steps">1. Tap Open app info.\n2. Tap the three dots and choose Allow restricted settings.\n3. Tap Open accessibility settings.\n4. Choose Riseup and turn it on.</string>
+    <string name="shield_guide_open_app_info">Open app info</string>
+    <string name="shield_guide_open_accessibility">Open accessibility settings</string>
+    <string name="shield_guide_status_on">Shield is on</string>
+    <string name="shield_guide_status_off">Shield is off</string>
+    <string name="reliability_item_shield_accessibility">Shield (accessibility)</string>
+    <string name="reliability_other_accessibility_apps">Other accessibility apps: %1$d</string>
+    <string name="shield_guard_overlay_text">Riseup is keeping your alarm in front.</string>
+    <string name="settings_shield_during_alarms">Shield during alarms</string>
 </resources>

@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import com.riseup.alarm.data.AlarmRepository
 import com.riseup.alarm.data.MissionConfig
 import com.riseup.alarm.data.decodeMissions
+import com.riseup.alarm.shield.AccessibilityInspector
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 
@@ -21,6 +22,7 @@ enum class ReliabilityItemId(val id: String) {
     BATTERY("battery"),
     AUTOSTART("autostart"),
     ACTIVITY("activity"),
+    ACCESSIBILITY_SHIELD("accessibility_shield"),
 }
 
 enum class ReliabilityStatus {
@@ -53,6 +55,7 @@ data class ReliabilityScore(
 data class ReliabilitySnapshot(
     val items: List<ReliabilityItem>,
     val score: ReliabilityScore,
+    val otherAccessibilityServices: List<String> = emptyList(),
 ) {
     val hasCriticalMissing: Boolean
         get() = items.any { it.critical && it.status == ReliabilityStatus.MISSING }
@@ -68,6 +71,9 @@ data class ReliabilitySystemSignals(
     val autostartConfirmed: Boolean,
     val hasRunningMission: Boolean,
     val hasActivityRecognitionPermission: Boolean,
+    val includeAccessibilityShield: Boolean = false,
+    val hasAccessibilityShield: Boolean = false,
+    val otherAccessibilityPackages: List<String> = emptyList(),
 )
 
 fun interface ReliabilitySignalReader {
@@ -76,6 +82,7 @@ fun interface ReliabilitySignalReader {
 
 class AndroidReliabilitySignalReader(
     private val context: Context,
+    private val onOtherAccessibilityServices: (List<String>) -> Unit = {},
 ) : ReliabilitySignalReader {
     private val appContext = context.applicationContext
 
@@ -130,6 +137,9 @@ class AndroidReliabilitySignalReader(
             true
         }
 
+        val inspection = AccessibilityInspector.inspect(appContext)
+        onOtherAccessibilityServices(inspection.otherAccessibilityServices)
+
         return ReliabilitySystemSignals(
             sdkInt = sdkInt,
             hasPostNotificationsPermission = hasNotif,
@@ -140,6 +150,9 @@ class AndroidReliabilitySignalReader(
             autostartConfirmed = autostartConfirmed,
             hasRunningMission = hasRunningMission,
             hasActivityRecognitionPermission = hasActivity,
+            includeAccessibilityShield = true,
+            hasAccessibilityShield = inspection.shieldEnabledInSystem,
+            otherAccessibilityPackages = inspection.otherAccessibilityServices,
         )
     }
 }
@@ -241,11 +254,29 @@ fun evaluateReliability(signals: ReliabilitySystemSignals): ReliabilitySnapshot 
                 ),
             )
         }
+
+        if (signals.includeAccessibilityShield) {
+            val shieldStatus = if (signals.hasAccessibilityShield) {
+                ReliabilityStatus.OK
+            } else {
+                ReliabilityStatus.MISSING
+            }
+            add(
+                ReliabilityItem(
+                    id = ReliabilityItemId.ACCESSIBILITY_SHIELD.id,
+                    itemId = ReliabilityItemId.ACCESSIBILITY_SHIELD,
+                    title = "Shield (accessibility)",
+                    status = shieldStatus,
+                    critical = false,
+                ),
+            )
+        }
     }
 
     return ReliabilitySnapshot(
         items = items,
         score = computeReliabilityScore(items),
+        otherAccessibilityServices = signals.otherAccessibilityPackages,
     )
 }
 
