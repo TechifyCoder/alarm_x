@@ -1,0 +1,38 @@
+package com.riseup.alarm
+
+import android.content.Context
+import androidx.room.Room
+import com.riseup.alarm.data.AlarmRepository
+import com.riseup.alarm.data.RiseupDatabase
+import com.riseup.alarm.data.SettingsStore
+import com.riseup.alarm.data.riseupSettingsDataStore
+import com.riseup.alarm.engine.AlarmSchedulerPort
+import com.riseup.alarm.engine.NoOpAlarmScheduler
+
+object AppContainer {
+    lateinit var db: RiseupDatabase
+        private set
+
+    lateinit var alarmRepository: AlarmRepository
+        private set
+
+    lateinit var settingsStore: SettingsStore
+        private set
+
+    lateinit var scheduler: AlarmSchedulerPort
+        private set
+
+    fun init(context: Context) {
+        if (::db.isInitialized) return
+        val appContext = context.applicationContext
+        val database = Room.databaseBuilder(
+            appContext,
+            RiseupDatabase::class.java,
+            RiseupDatabase.DATABASE_NAME,
+        ).build()
+        db = database
+        alarmRepository = AlarmRepository(database.alarmDao())
+        settingsStore = SettingsStore(appContext.riseupSettingsDataStore)
+        scheduler = NoOpAlarmScheduler()
+    }
+}

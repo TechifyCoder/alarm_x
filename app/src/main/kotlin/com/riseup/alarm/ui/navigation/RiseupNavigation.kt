@@ -30,9 +30,11 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.riseup.alarm.R
+import com.riseup.alarm.ui.home.HomeScreen
 import com.riseup.alarm.ui.icons.AlarmOutlineIcon
 import com.riseup.alarm.ui.icons.SettingsOutlineIcon
 import com.riseup.alarm.ui.screens.PlaceholderScreen
+import com.riseup.alarm.ui.settings.SettingsScreen
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
 
@@ -89,7 +91,10 @@ fun RiseupNavigation(
                     PlaceholderScreen(title = stringResource(R.string.onboarding_title))
                 }
                 entry<HomeRoute> {
-                    PlaceholderScreen(title = stringResource(R.string.title_home))
+                    HomeScreen(
+                        onAddAlarm = { backStack.add(EditRoute(alarmId = null)) },
+                        onEditAlarm = { id -> backStack.add(EditRoute(alarmId = id.toString())) },
+                    )
                 }
                 entry<EditRoute> { key ->
                     val titleRes = if (key.alarmId.isNullOrBlank()) {
@@ -100,7 +105,7 @@ fun RiseupNavigation(
                     PlaceholderScreen(title = stringResource(titleRes))
                 }
                 entry<SettingsRoute> {
-                    PlaceholderScreen(title = stringResource(R.string.title_settings))
+                    SettingsScreen()
                 }
             },
         )

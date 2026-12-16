@@ -10,4 +10,33 @@
     <string name="onboarding_body">Riseup is free, works offline and keeps ringing until you finish your missions.</string>
     <string name="onboarding_cta">Get started</string>
     <string name="placeholder_empty">Nothing here yet.</string>
+
+    <string name="hero_next_alarm">Next alarm</string>
+    <string name="hero_no_alarm">No alarm is on.</string>
+    <string name="hero_countdown_in">in %1$s</string>
+    <string name="countdown_less_than_min">less than 1 min</string>
+    <string name="countdown_minutes">%1$d min</string>
+    <string name="countdown_hours_minutes">%1$d h %2$02d min</string>
+    <string name="countdown_days_hours">%1$d d %2$d h</string>
+    <string name="fab_add_alarm">Add alarm</string>
+    <string name="alarm_once">Once</string>
+    <string name="mission_maths">Maths</string>
+    <string name="mission_squats">Squats</string>
+    <string name="mission_running">Running</string>
+    <string name="action_duplicate">Duplicate</string>
+    <string name="action_delete">Delete</string>
+    <string name="alarm_deleted">Alarm deleted.</string>
+    <string name="action_undo">Undo</string>
+    <string name="empty_alarms_title">No alarms yet</string>
+    <string name="empty_alarms_body">Add your first alarm and pick a mission.</string>
+    <string name="error_load_alarms">Could not load alarms.</string>
+    <string name="action_try_again">Try again</string>
+    <string name="day_mon">M</string>
+    <string name="day_tue">T</string>
+    <string name="day_wed">W</string>
+    <string name="day_thu">T</string>
+    <string name="day_fri">F</string>
+    <string name="day_sat">S</string>
+    <string name="day_sun">S</string>
+    <string name="alarm_switch_description">Enable alarm at %1$s</string>
 </resources>

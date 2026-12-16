@@ -2,17 +2,18 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
+  alias(libs.plugins.ksp)
 }
 
 android {
   namespace = "com.riseup.alarm"
-  compileSdk = 37
+  compileSdk = 36
   defaultConfig {
     applicationId = "com.riseup.alarm"
     minSdk = 26
-    targetSdk = 37
-    versionCode = 1
-    versionName = "0.1.1"
+    targetSdk = 36
+    versionCode = 3
+    versionName = "0.1.3"
   }
 
   buildTypes {
@@ -40,7 +41,13 @@ android {
 }
 
 kotlin {
-  jvmToolchain(17)
+  compilerOptions {
+    jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+  }
+}
+
+ksp {
+  arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {
@@ -81,4 +88,11 @@ dependencies {
   implementation(libs.androidx.navigation3.ui)
   implementation(libs.androidx.navigation3.runtime)
   implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+
+  // Persistence and serialization
+  implementation(libs.androidx.room.runtime)
+  implementation(libs.androidx.room.ktx)
+  ksp(libs.androidx.room.compiler)
+  implementation(libs.androidx.datastore.preferences)
+  implementation(libs.kotlinx.serialization.json)
 }

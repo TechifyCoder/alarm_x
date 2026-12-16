@@ -4,7 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -93,5 +95,84 @@ fun SettingsOutlineIcon(
                 cap = StrokeCap.Round,
             )
         }
+    }
+}
+
+/** Rounded-outline plus icon drawn directly in Compose. */
+@Composable
+fun PlusOutlineIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(IconSize)) {
+        val strokeWidth = IconStrokeWidth.toPx()
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val arm = size.minDimension * 0.30f
+
+        drawLine(
+            color = tint,
+            start = Offset(cx - arm, cy),
+            end = Offset(cx + arm, cy),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = tint,
+            start = Offset(cx, cy - arm),
+            end = Offset(cx, cy + arm),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/** Rounded-outline trash icon drawn directly in Compose. */
+@Composable
+fun TrashOutlineIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(IconSize)) {
+        val strokeWidth = IconStrokeWidth.toPx()
+        val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val w = size.width
+        val h = size.height
+
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.20f, h * 0.28f),
+            end = Offset(w * 0.80f, h * 0.28f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.37f, h * 0.16f),
+            size = Size(w * 0.26f, h * 0.12f),
+            cornerRadius = CornerRadius(w * 0.06f, w * 0.06f),
+            style = stroke,
+        )
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.26f, h * 0.28f),
+            size = Size(w * 0.48f, h * 0.56f),
+            cornerRadius = CornerRadius(w * 0.08f, w * 0.08f),
+            style = stroke,
+        )
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.42f, h * 0.44f),
+            end = Offset(w * 0.42f, h * 0.68f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.58f, h * 0.44f),
+            end = Offset(w * 0.58f, h * 0.68f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
     }
 }

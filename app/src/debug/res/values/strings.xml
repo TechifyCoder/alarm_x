@@ -1,0 +1,5 @@
+<resources>
+    <string name="debug_seed_alarms">Add sample alarms</string>
+    <string name="debug_seed_weekday_label">Morning maths</string>
+    <string name="debug_seed_sunday_label">Sunday maths</string>
+</resources>
