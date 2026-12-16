@@ -95,18 +95,22 @@ class MissionHostViewModel(
     }
 
     fun onComplete() {
+        viewModelScope.launch(ioDispatcher) {
+            completeCurrentMission()
+        }
+    }
+
+    internal suspend fun completeCurrentMission() {
         val current = _uiState.value
         if (current.isLoading || current.missions.isEmpty()) return
         if (completedIndex == current.missionIndex) return
         completedIndex = current.missionIndex
         val isLast = current.missionIndex >= current.missions.lastIndex
 
-        viewModelScope.launch(ioDispatcher) {
-            val reduction = sessionRepository.apply(SessionEvent.MissionDone(isLast = isLast))
-            if (reduction is SessionReduction.Ok && reduction.session.state == SessionState.MISSIONS_DONE) {
-                // TODO prompt 19
-                sessionRepository.apply(SessionEvent.Finish)
-            }
+        val reduction = sessionRepository.apply(SessionEvent.MissionDone(isLast = isLast))
+        if (reduction is SessionReduction.Ok && reduction.session.state == SessionState.MISSIONS_DONE) {
+            // TODO prompt 19
+            sessionRepository.apply(SessionEvent.Finish)
         }
     }
 

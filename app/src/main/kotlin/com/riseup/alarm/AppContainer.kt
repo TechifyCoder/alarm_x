@@ -7,6 +7,8 @@ import com.riseup.alarm.data.RiseupDatabase
 import com.riseup.alarm.data.SettingsStore
 import com.riseup.alarm.data.riseupSettingsDataStore
 import com.riseup.alarm.diag.AppLog
+import com.riseup.alarm.diag.DevConfigStore
+import com.riseup.alarm.diag.riseupDevConfigDataStore
 import com.riseup.alarm.engine.AlarmMetaStore
 import com.riseup.alarm.engine.AlarmSchedulerPort
 import com.riseup.alarm.engine.AlwaysAllowReliabilityGate
@@ -41,6 +43,9 @@ object AppContainer {
     lateinit var reliabilityGate: ReliabilityGate
         private set
 
+    lateinit var devConfigStore: DevConfigStore
+        private set
+
     fun init(context: Context) {
         if (::db.isInitialized) return
         val appContext = context.applicationContext
@@ -56,6 +61,7 @@ object AppContainer {
         settingsStore = SettingsStore(appContext.riseupSettingsDataStore)
         sessionRepository = SessionRepository(appContext.riseupSessionDataStore)
         alarmMetaStore = AlarmMetaStore(appContext.riseupAlarmMetaDataStore)
+        devConfigStore = DevConfigStore(appContext.riseupDevConfigDataStore)
         val realScheduler = RealAlarmScheduler(
             context = appContext,
             repository = alarmRepository,

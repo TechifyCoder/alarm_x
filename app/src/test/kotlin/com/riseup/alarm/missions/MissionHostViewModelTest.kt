@@ -73,8 +73,7 @@ class MissionHostViewModelTest {
             advanceUntilIdle()
 
             assertEquals(1, vm.uiState.value.totalMissions)
-            vm.onComplete()
-            advanceUntilIdle()
+            vm.completeCurrentMission()
 
             assertEquals(SessionState.COMPLETED, sessionRepo.refresh().state)
         } finally {
@@ -117,8 +116,7 @@ class MissionHostViewModelTest {
             vm1.bindSession(sessionRepo.refresh())
             advanceUntilIdle()
 
-            vm1.onComplete()
-            advanceUntilIdle()
+            vm1.completeCurrentMission()
             val afterFirst = sessionRepo.refresh()
             assertEquals(SessionState.MISSION, afterFirst.state)
             assertEquals(1, afterFirst.missionIndex)
@@ -135,8 +133,7 @@ class MissionHostViewModelTest {
             assertEquals(1, vm2.uiState.value.missionIndex)
             assertEquals(savedProgress, vm2.uiState.value.startProgressJson)
 
-            vm2.onComplete()
-            advanceUntilIdle()
+            vm2.completeCurrentMission()
             assertEquals(SessionState.COMPLETED, sessionRepo.refresh().state)
         } finally {
             dir.deleteRecursively()

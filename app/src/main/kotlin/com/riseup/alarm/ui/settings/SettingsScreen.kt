@@ -51,6 +51,7 @@ private const val DEVELOPER_TAP_THRESHOLD = 7
 fun SettingsScreen(
     modifier: Modifier = Modifier,
     onOpenDiagnostics: () -> Unit = {},
+    onOpenSensorLab: () -> Unit = {},
 ) {
     val colors = RiseupThemeTokens.colors
     val context = LocalContext.current
@@ -145,6 +146,23 @@ fun SettingsScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.title_diagnostics),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textPrimary,
+                        )
+                        ChevronRightOutlineIcon(tint = colors.textMuted)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(onClick = onOpenSensorLab)
+                            .padding(vertical = RiseupSpacing.Space8),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.title_sensor_lab),
                             style = MaterialTheme.typography.bodyLarge,
                             color = colors.textPrimary,
                         )

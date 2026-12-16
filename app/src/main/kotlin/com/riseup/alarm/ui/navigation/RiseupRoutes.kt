@@ -11,6 +11,7 @@ object RiseupRoutes {
     const val EDIT = "edit/{alarmId?}"
     const val SETTINGS = "settings"
     const val DIAGNOSTICS = "diagnostics"
+    const val SENSOR_LAB = "sensor_lab"
     const val RINGING = "ringing"
     const val MISSION_PLACEHOLDER = "mission_placeholder"
 }
@@ -29,6 +30,9 @@ data object SettingsRoute : NavKey
 
 @Serializable
 data object DiagnosticsRoute : NavKey
+
+@Serializable
+data object SensorLabRoute : NavKey
 
 @Serializable
 data object RingingRoute : NavKey

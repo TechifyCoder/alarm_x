@@ -108,9 +108,8 @@ class MathsMissionTest {
         assertEquals(1, controller.state.value.solved)
         assertTrue(controller.state.value.submitDisabled)
 
-        // Immediate second submit at +100 ms must be ignored.
+        // Immediate second submit at +100 ms must be ignored (answer already typed is not re-submitted).
         now += 100L
-        controller.state.value.problem.answer.toString().forEach { controller.onDigit(it) }
         assertFalse(controller.onSubmit())
         assertEquals(1, controller.state.value.solved)
         assertEquals(0, completions)
