@@ -10,9 +10,11 @@ import com.riseup.alarm.diag.AppLog
 import com.riseup.alarm.diag.DevConfigStore
 import com.riseup.alarm.diag.riseupDevConfigDataStore
 import com.riseup.alarm.engine.AlarmMetaStore
+import com.riseup.alarm.engine.AlarmRingingService
 import com.riseup.alarm.engine.AlarmSchedulerPort
 import com.riseup.alarm.engine.RealAlarmScheduler
 import com.riseup.alarm.engine.RealReliabilityGate
+import com.riseup.alarm.engine.RecoveryCoordinator
 import com.riseup.alarm.engine.ReliabilityGate
 import com.riseup.alarm.engine.riseupAlarmMetaDataStore
 import com.riseup.alarm.reliability.AndroidReliabilitySignalReader
@@ -56,6 +58,9 @@ object AppContainer {
     lateinit var reliabilityChecker: ReliabilityChecker
         private set
 
+    lateinit var recoveryCoordinator: RecoveryCoordinator
+        private set
+
     fun init(context: Context) {
         if (::db.isInitialized) return
         val appContext = context.applicationContext
@@ -85,5 +90,9 @@ object AppContainer {
         realAlarmScheduler = realScheduler
         scheduler = realScheduler
         reliabilityGate = RealReliabilityGate(reliabilityChecker)
+        recoveryCoordinator = RecoveryCoordinator(
+            sessionRepository = sessionRepository,
+            startRingingService = { alarmId -> AlarmRingingService.start(appContext, alarmId) },
+        )
     }
 }

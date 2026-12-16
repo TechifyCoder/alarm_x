@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.data.decodeMissions
+import com.riseup.alarm.engine.SELF_TEST_ALARM_ID
 import com.riseup.alarm.engine.TEST_ALARM_ID
 import com.riseup.alarm.engine.missionCounterIndices
 import com.riseup.alarm.session.AlarmSession
@@ -69,7 +70,13 @@ fun RingingScreen(
     val testAlarmLabel = stringResource(R.string.ringing_test_alarm_label)
 
     var label by remember(session.alarmId) {
-        mutableStateOf(if (session.alarmId == TEST_ALARM_ID) testAlarmLabel else "")
+        mutableStateOf(
+            if (session.alarmId == TEST_ALARM_ID || session.alarmId == SELF_TEST_ALARM_ID) {
+                testAlarmLabel
+            } else {
+                ""
+            },
+        )
     }
     var totalMissions by remember(session.alarmId) { mutableIntStateOf(1) }
     var displayHour by remember(session.alarmId, session.firedAt) {

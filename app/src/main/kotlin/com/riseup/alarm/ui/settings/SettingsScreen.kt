@@ -39,6 +39,8 @@ import com.riseup.alarm.data.SettingsStore
 import com.riseup.alarm.data.UserSettings
 import com.riseup.alarm.diag.AppLog
 import com.riseup.alarm.engine.AlarmAudioPlayer
+import com.riseup.alarm.engine.AlarmWatchdogRunner
+import com.riseup.alarm.engine.AlarmWatchdogScheduler
 import com.riseup.alarm.engine.TEST_ALARM_ID
 import com.riseup.alarm.session.SessionEvent
 import com.riseup.alarm.session.SessionReduction
@@ -217,6 +219,8 @@ fun SettingsScreen(
                     val testScheduledMessage = stringResource(R.string.developer_test_alarm_scheduled)
                     val previewAudioMessage = stringResource(R.string.developer_preview_audio_started)
                     val forceFinishMessage = stringResource(R.string.developer_force_finish_done)
+                    val cancelledPendingMessage = stringResource(R.string.developer_cancelled_pending_done)
+                    val watchdogRunMessage = stringResource(R.string.developer_watchdog_done)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -335,6 +339,54 @@ fun SettingsScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.developer_force_finish_session),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textPrimary,
+                        )
+                        ChevronRightOutlineIcon(tint = colors.textMuted)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable {
+                                scope.launch {
+                                    AppContainer.realAlarmScheduler.cancelAllPendingAlarmsAndAwait()
+                                    Toast.makeText(context, cancelledPendingMessage, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            .padding(vertical = RiseupSpacing.Space8),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.developer_cancel_all_pending),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textPrimary,
+                        )
+                        ChevronRightOutlineIcon(tint = colors.textMuted)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable {
+                                val appCtx = context.applicationContext
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        AlarmWatchdogRunner.runOnce(appCtx)
+                                    }
+                                    AlarmWatchdogScheduler.enqueueOneTime(appCtx)
+                                    Toast.makeText(context, watchdogRunMessage, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            .padding(vertical = RiseupSpacing.Space8),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.developer_run_watchdog_now),
                             style = MaterialTheme.typography.bodyLarge,
                             color = colors.textPrimary,
                         )

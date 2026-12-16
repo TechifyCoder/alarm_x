@@ -222,13 +222,15 @@ class AlarmRingingService : Service() {
             private set
 
         fun start(context: Context, alarmId: Long) {
-            val intent = Intent(context.applicationContext, AlarmRingingService::class.java).apply {
+            val appCtx = context.applicationContext
+            val intent = Intent(appCtx, AlarmRingingService::class.java).apply {
                 putExtra(EXTRA_ALARM_ID, alarmId)
             }
             runCatching {
-                ContextCompat.startForegroundService(context.applicationContext, intent)
+                ContextCompat.startForegroundService(appCtx, intent)
             }.onFailure { error ->
                 AppLog.log("E", RINGING_TAG, "E_FGS_LAUNCH ${error.javaClass.simpleName}")
+                AlarmNotificationHelper.showBootRingingFallbackNotification(appCtx, alarmId)
             }
         }
     }

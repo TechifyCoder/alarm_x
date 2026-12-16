@@ -14,6 +14,10 @@ val RELAPSE_MISSIONS: List<MissionConfig> = listOf(
     MissionConfig.Maths(difficulty = MathsDifficulty.EASY, count = 3),
 )
 
+val SELF_TEST_MISSIONS: List<MissionConfig> = listOf(
+    MissionConfig.Maths(difficulty = MathsDifficulty.EASY, count = 1),
+)
+
 typealias MissionRunner = @Composable (
     config: MissionConfig,
     startProgressJson: String,

@@ -266,4 +266,15 @@
     <string name="reliability_gate_save_anyway">Save anyway</string>
     <string name="reliability_home_banner">Alarm reliability: %1$s. Tap to fix.</string>
     <string name="action_dismiss">Dismiss</string>
+
+    <string name="reliability_self_test_title">Alarm self-test</string>
+    <string name="reliability_run_self_test">Run 60-second alarm test</string>
+    <string name="reliability_self_test_armed">Lock your phone and swipe Riseup away. The alarm should ring in 60 seconds.</string>
+    <string name="reliability_self_test_passed">Passed</string>
+    <string name="reliability_self_test_failed">Failed</string>
+    <string name="reliability_last_self_test">Last test: %1$s, delta %2$s s</string>
+    <string name="developer_cancel_all_pending">Cancel all pending alarms</string>
+    <string name="developer_cancelled_pending_done">Pending alarms cancelled.</string>
+    <string name="developer_run_watchdog_now">Run watchdog now</string>
+    <string name="developer_watchdog_done">Watchdog check complete.</string>
 </resources>

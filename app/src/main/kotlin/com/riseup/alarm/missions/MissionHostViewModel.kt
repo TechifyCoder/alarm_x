@@ -7,6 +7,7 @@ import com.riseup.alarm.data.AlarmRepository
 import com.riseup.alarm.data.MissionConfig
 import com.riseup.alarm.data.decodeMissions
 import com.riseup.alarm.diag.AppLog
+import com.riseup.alarm.engine.SELF_TEST_ALARM_ID
 import com.riseup.alarm.session.AlarmSession
 import com.riseup.alarm.session.RingReason
 import com.riseup.alarm.session.SessionEvent
@@ -75,6 +76,9 @@ class MissionHostViewModel(
     private suspend fun loadMissionsForSession(session: AlarmSession): List<MissionConfig> {
         if (session.ringReason == RingReason.RELAPSE) {
             return RELAPSE_MISSIONS
+        }
+        if (session.alarmId == SELF_TEST_ALARM_ID) {
+            return SELF_TEST_MISSIONS
         }
         if (session.alarmId <= 0L) {
             return RELAPSE_MISSIONS

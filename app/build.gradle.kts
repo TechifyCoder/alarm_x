@@ -12,8 +12,8 @@ android {
     applicationId = "com.riseup.alarm"
     minSdk = 26
     targetSdk = 36
-    versionCode = 14
-    versionName = "0.1.14"
+    versionCode = 15
+    versionName = "0.1.15"
   }
 
   buildTypes {
@@ -95,4 +95,5 @@ dependencies {
   ksp(libs.androidx.room.compiler)
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.kotlinx.serialization.json)
+  implementation(libs.androidx.work.runtime.ktx)
 }

@@ -24,15 +24,39 @@ import kotlinx.coroutines.launch
 
 const val EXTRA_ALARM_ID = "alarmId"
 const val EXTRA_SCHEDULED_AT = "scheduledAt"
+const val EXTRA_TEST = "test"
+const val SELF_TEST_ALARM_ID = -2L
+const val SELF_TEST_DELAY_MS = 60_000L
+const val SELF_TEST_TOLERANCE_MS = 5_000L
 const val ERROR_EXACT_ALARM_DENIED = "E_EXACT_ALARM_DENIED"
 private const val SCHEDULER_TAG = "AlarmScheduler"
 private const val TEST_ALARM_DELAY_MS = 10_000L
+
+data class SelfTestResult(
+    val passed: Boolean,
+    val deltaMillis: Long,
+    val recordedAtMillis: Long,
+)
+
+fun evaluateSelfTestResult(
+    expectedMillis: Long,
+    actualMillis: Long,
+): SelfTestResult {
+    val delta = actualMillis - expectedMillis
+    return SelfTestResult(
+        passed = kotlin.math.abs(delta) <= SELF_TEST_TOLERANCE_MS,
+        deltaMillis = delta,
+        recordedAtMillis = actualMillis,
+    )
+}
 
 private sealed interface SchedulerCommand {
     data class Schedule(val alarmId: Long) : SchedulerCommand
     data class Cancel(val alarmId: Long) : SchedulerCommand
     data class ScheduleAll(val ack: CompletableDeferred<Unit>? = null) : SchedulerCommand
     data object ScheduleTestIn10s : SchedulerCommand
+    data class ScheduleSelfTestIn60s(val ack: CompletableDeferred<Boolean>? = null) : SchedulerCommand
+    data class CancelAllPending(val ack: CompletableDeferred<Unit>? = null) : SchedulerCommand
 }
 
 class RealAlarmScheduler(
@@ -64,6 +88,17 @@ class RealAlarmScheduler(
                         }
                     }
                     SchedulerCommand.ScheduleTestIn10s -> scheduleTestInternal()
+                    is SchedulerCommand.ScheduleSelfTestIn60s -> {
+                        val scheduled = runCatching { scheduleSelfTestInternal() }.getOrDefault(false)
+                        command.ack?.complete(scheduled)
+                    }
+                    is SchedulerCommand.CancelAllPending -> {
+                        try {
+                            cancelAllPendingInternal()
+                        } finally {
+                            command.ack?.complete(Unit)
+                        }
+                    }
                 }
             }
         }
@@ -89,6 +124,18 @@ class RealAlarmScheduler(
 
     fun scheduleTestAlarmIn10Seconds() {
         commandChannel.trySend(SchedulerCommand.ScheduleTestIn10s)
+    }
+
+    suspend fun scheduleSelfTestIn60Seconds(): Boolean {
+        val ack = CompletableDeferred<Boolean>()
+        commandChannel.send(SchedulerCommand.ScheduleSelfTestIn60s(ack))
+        return ack.await()
+    }
+
+    suspend fun cancelAllPendingAlarmsAndAwait() {
+        val ack = CompletableDeferred<Unit>()
+        commandChannel.send(SchedulerCommand.CancelAllPending(ack))
+        ack.await()
     }
 
     fun dismissExactAlarmDenied() {
@@ -162,7 +209,34 @@ class RealAlarmScheduler(
         AppLog.log("I", SCHEDULER_TAG, "scheduled test alarm triggerAt=$triggerAt")
     }
 
-    private fun setAlarmClockInternal(alarmId: Long, triggerAtMillis: Long) {
+    private fun scheduleSelfTestInternal(): Boolean {
+        cancelInternal(SELF_TEST_ALARM_ID)
+        if (!canScheduleExact()) {
+            AppLog.log("E", SCHEDULER_TAG, ERROR_EXACT_ALARM_DENIED)
+            _exactAlarmDenied.value = true
+            return false
+        }
+        val triggerAt = clockMillis() + SELF_TEST_DELAY_MS
+        setAlarmClockInternal(SELF_TEST_ALARM_ID, triggerAt, extraTest = true)
+        AppLog.log("I", SCHEDULER_TAG, "scheduled 60s self-test triggerAt=$triggerAt")
+        return true
+    }
+
+    private suspend fun cancelAllPendingInternal() {
+        val alarms = repository.observeAll().first()
+        for (alarm in alarms) {
+            cancelInternal(alarm.id)
+        }
+        cancelInternal(TEST_ALARM_ID)
+        cancelInternal(SELF_TEST_ALARM_ID)
+        AppLog.log("I", SCHEDULER_TAG, "cancelled all pending alarms count=${alarms.size}")
+    }
+
+    private fun setAlarmClockInternal(
+        alarmId: Long,
+        triggerAtMillis: Long,
+        extraTest: Boolean = false,
+    ) {
         val showIntent = PendingIntent.getActivity(
             appContext,
             alarmId.toInt(),
@@ -171,7 +245,7 @@ class RealAlarmScheduler(
             },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val operation = buildAlarmOperationPendingIntent(alarmId, triggerAtMillis)
+        val operation = buildAlarmOperationPendingIntent(alarmId, triggerAtMillis, extraTest)
         val info = AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent)
         try {
             alarmManager.setAlarmClock(info, operation)
@@ -197,10 +271,14 @@ class RealAlarmScheduler(
     private fun buildAlarmOperationPendingIntent(
         alarmId: Long,
         scheduledAt: Long,
+        extraTest: Boolean = false,
     ): PendingIntent {
         val intent = Intent(appContext, AlarmReceiver::class.java).apply {
             putExtra(EXTRA_ALARM_ID, alarmId)
             putExtra(EXTRA_SCHEDULED_AT, scheduledAt)
+            if (extraTest) {
+                putExtra(EXTRA_TEST, true)
+            }
         }
         return PendingIntent.getBroadcast(
             appContext,

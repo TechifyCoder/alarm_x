@@ -27,6 +27,38 @@ class AlarmReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val nowMillis = System.currentTimeMillis()
+                val isSelfTest = alarmId == SELF_TEST_ALARM_ID || intent.getBooleanExtra(EXTRA_TEST, false)
+                if (isSelfTest) {
+                    val allowed = AppContainer.alarmMetaStore.checkAndMarkFired(alarmId, nowMillis)
+                    if (!allowed) {
+                        AppLog.log("E", RECEIVER_TAG, ERROR_DUPLICATE_FIRE)
+                        return@launch
+                    }
+                    if (scheduledAt > 0L) {
+                        val result = evaluateSelfTestResult(expectedMillis = scheduledAt, actualMillis = nowMillis)
+                        AppContainer.reliabilityStore.recordSelfTestResult(
+                            passed = result.passed,
+                            deltaMs = result.deltaMillis,
+                            recordedAtMs = result.recordedAtMillis,
+                        )
+                        val verdict = if (result.passed) "PASSED" else "FAILED"
+                        val level = if (result.passed) "I" else "E"
+                        AppLog.log(level, RECEIVER_TAG, "self-test $verdict deltaMs=${result.deltaMillis}")
+                    }
+                    val reduction = AppContainer.sessionRepository.apply(
+                        SessionEvent.Fire(alarmId = alarmId, now = nowMillis),
+                    )
+                    val sessionActive = reduction is SessionReduction.Rejected &&
+                        reduction.code == ERROR_SESSION_ACTIVE
+                    if (sessionActive) {
+                        AppLog.log("E", RECEIVER_TAG, ERROR_SESSION_ACTIVE)
+                    }
+                    if (shouldStartRingingService(sessionActive, AlarmRingingService.isRunning)) {
+                        AlarmRingingService.start(appContext, alarmId)
+                    }
+                    return@launch
+                }
+
                 if (alarmId == TEST_ALARM_ID) {
                     val allowed = AppContainer.alarmMetaStore.checkAndMarkFired(alarmId, nowMillis)
                     if (!allowed) {

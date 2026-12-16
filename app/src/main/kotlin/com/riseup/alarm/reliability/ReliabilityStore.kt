@@ -24,6 +24,9 @@ data class ReliabilityPrefs(
     val bannerDismissedLocalDate: String? = null,
     val activityPermissionAsked: Boolean = false,
     val notificationPermissionAsked: Boolean = false,
+    val lastSelfTestPassed: Boolean? = null,
+    val lastSelfTestDeltaMs: Long? = null,
+    val lastSelfTestRecordedAtMs: Long? = null,
 )
 
 class ReliabilityStore(
@@ -35,6 +38,9 @@ class ReliabilityStore(
             bannerDismissedLocalDate = data[KEY_BANNER_DISMISSED_DATE],
             activityPermissionAsked = data[KEY_ACTIVITY_ASKED] ?: false,
             notificationPermissionAsked = data[KEY_NOTIF_ASKED] ?: false,
+            lastSelfTestPassed = data[KEY_SELF_TEST_PASSED],
+            lastSelfTestDeltaMs = data[KEY_SELF_TEST_DELTA_MS],
+            lastSelfTestRecordedAtMs = data[KEY_SELF_TEST_TIME_MS],
         )
     }
 
@@ -56,11 +62,26 @@ class ReliabilityStore(
         dataStore.edit { it[KEY_NOTIF_ASKED] = true }
     }
 
+    suspend fun recordSelfTestResult(
+        passed: Boolean,
+        deltaMs: Long,
+        recordedAtMs: Long,
+    ) {
+        dataStore.edit { prefs ->
+            prefs[KEY_SELF_TEST_PASSED] = passed
+            prefs[KEY_SELF_TEST_DELTA_MS] = deltaMs
+            prefs[KEY_SELF_TEST_TIME_MS] = recordedAtMs
+        }
+    }
+
     companion object {
         private val KEY_AUTOSTART_CONFIRMED = booleanPreferencesKey("autostart_confirmed")
         private val KEY_BANNER_DISMISSED_DATE = stringPreferencesKey("banner_dismissed_date")
         private val KEY_ACTIVITY_ASKED = booleanPreferencesKey("activity_permission_asked")
         private val KEY_NOTIF_ASKED = booleanPreferencesKey("notification_permission_asked")
+        private val KEY_SELF_TEST_PASSED = booleanPreferencesKey("self_test_passed")
+        private val KEY_SELF_TEST_DELTA_MS = androidx.datastore.preferences.core.longPreferencesKey("self_test_delta_ms")
+        private val KEY_SELF_TEST_TIME_MS = androidx.datastore.preferences.core.longPreferencesKey("self_test_time_ms")
     }
 }
 

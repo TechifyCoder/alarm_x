@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
   private fun refreshSessionState() {
     lifecycleScope.launch {
       val session = AppContainer.sessionRepository.refresh()
+      AppContainer.recoveryCoordinator.recoverForSession(session)
       val showOverLock = shouldKeepRinging(session.state) ||
         intent?.getBooleanExtra(EXTRA_FROM_ALARM, false) == true
       updateLockScreenState(active = showOverLock)

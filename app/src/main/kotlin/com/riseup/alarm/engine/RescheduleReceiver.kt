@@ -19,6 +19,11 @@ private val SUPPORTED_ACTIONS = setOf(
     Intent.ACTION_TIMEZONE_CHANGED,
 )
 
+private val RECOVERY_ACTIONS = setOf(
+    Intent.ACTION_BOOT_COMPLETED,
+    Intent.ACTION_MY_PACKAGE_REPLACED,
+)
+
 class RescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
@@ -32,6 +37,10 @@ class RescheduleReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 AppContainer.realAlarmScheduler.scheduleAllAndAwait()
+                AlarmWatchdogScheduler.schedulePeriodic(appContext)
+                if (action in RECOVERY_ACTIONS) {
+                    AppContainer.recoveryCoordinator.recoverFromPersistedSession()
+                }
             } finally {
                 pendingResult.finish()
             }

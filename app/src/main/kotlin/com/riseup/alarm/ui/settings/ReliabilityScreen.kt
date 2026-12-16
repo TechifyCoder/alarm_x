@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,12 +55,14 @@ import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.reliability.FixPermissionFlowAction
 import com.riseup.alarm.reliability.ReliabilityItem
 import com.riseup.alarm.reliability.ReliabilityItemId
 import com.riseup.alarm.reliability.ReliabilityLabel
+import com.riseup.alarm.reliability.ReliabilityPrefs
 import com.riseup.alarm.reliability.ReliabilitySnapshot
 import com.riseup.alarm.reliability.ReliabilityStatus
 import com.riseup.alarm.reliability.buildAppDetailsIntent
@@ -71,6 +74,8 @@ import com.riseup.alarm.reliability.resolveOemGuidance
 import com.riseup.alarm.ui.icons.ArrowBackOutlineIcon
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
+import java.util.Locale
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 
 @Composable
@@ -85,6 +90,10 @@ fun ReliabilityScreen(
 
     var refreshNonce by remember { mutableIntStateOf(0) }
     var snapshot by remember { mutableStateOf<ReliabilitySnapshot?>(null) }
+    var selfTestScheduled by rememberSaveable { mutableStateOf(false) }
+    val reliabilityPrefs by AppContainer.reliabilityStore.prefs.collectAsStateWithLifecycle(
+        initialValue = ReliabilityPrefs(),
+    )
 
     LaunchedEffect(refreshNonce) {
         snapshot = AppContainer.reliabilityChecker.check()
@@ -317,6 +326,75 @@ fun ReliabilityScreen(
                         Text(
                             text = stringResource(R.string.reliability_action_open_autostart),
                             style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = colors.surface,
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(width = 1.dp, color = colors.outline),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(RiseupSpacing.Space16),
+                    verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space12),
+                ) {
+                    Text(
+                        text = stringResource(R.string.reliability_self_test_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.textPrimary,
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                val armed = AppContainer.realAlarmScheduler.scheduleSelfTestIn60Seconds()
+                                if (armed) {
+                                    selfTestScheduled = true
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp),
+                        shape = MaterialTheme.shapes.small,
+                        border = BorderStroke(width = 1.dp, color = colors.outline),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.reliability_run_self_test),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textPrimary,
+                        )
+                    }
+                    if (selfTestScheduled) {
+                        Text(
+                            text = stringResource(R.string.reliability_self_test_armed),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textMuted,
+                        )
+                    }
+                    val lastPassed = reliabilityPrefs.lastSelfTestPassed
+                    val lastDelta = reliabilityPrefs.lastSelfTestDeltaMs
+                    if (lastPassed != null && lastDelta != null) {
+                        val statusText = stringResource(
+                            if (lastPassed) {
+                                R.string.reliability_self_test_passed
+                            } else {
+                                R.string.reliability_self_test_failed
+                            },
+                        )
+                        val deltaSeconds = String.format(Locale.US, "%.1f", abs(lastDelta) / 1000.0)
+                        Text(
+                            text = stringResource(
+                                R.string.reliability_last_self_test,
+                                statusText,
+                                deltaSeconds,
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textPrimary,
                         )
                     }
                 }

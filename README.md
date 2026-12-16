@@ -1,6 +1,6 @@
 # Riseup
 
-Android app for Riseup (`com.riseup.alarm`, version `0.1.14`, versionCode `14`), built with Kotlin, Jetpack Compose, Material 3, Navigation 3, Room (KSP), kotlinx-serialization-json, and DataStore Preferences. Includes the **Reliability Center** (`ReliabilityChecker`, score ring, Settings fix actions, OEM keep-alive guidance, save/enable gate dialog, and daily dismissible Home banner).
+Android app for Riseup (`com.riseup.alarm`, version `0.1.15`, versionCode `15`), built with Kotlin, Jetpack Compose, Material 3, Navigation 3, Room (KSP), kotlinx-serialization-json, DataStore Preferences, and WorkManager (`androidx.work:work-runtime-ktx:2.12.0`). Includes boot/process-death session recovery decisions, a 15-minute `alarm_watchdog` worker, Developer watchdog controls, and a 60-second alarm self-test in Reliability Center.
 
 ## UI rules
 
@@ -8,8 +8,7 @@ See [docs/UI_RULES.md](docs/UI_RULES.md).
 
 ## HOW TO TEST
 
-a. Open Settings > Reliability on a fresh install. Expected: several "Needs fix" rows.
-b. Tap Fix on each and grant. Expected: rows turn OK after returning.
-c. Check the OEM card matches your phone brand.
-d. Save an alarm while a critical item is missing. Expected: the gate dialog.
-e. Dismiss the Home banner. Expected: it disappears until tomorrow.
+a. Reliability > Run 60-second alarm test, lock the phone, swipe the app away. Expected: rings at 60 s, result "Passed".
+b. Developer > Cancel all pending alarms, then Run watchdog now. Expected: log "watchdog re-armed".
+c. Start a test alarm, then reboot while it rings. Expected: ringing resumes after boot.
+d. adb shell dumpsys jobscheduler | grep -i riseup. Expected: the watchdog job is listed.

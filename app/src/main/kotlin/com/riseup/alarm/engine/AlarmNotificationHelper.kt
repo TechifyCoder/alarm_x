@@ -72,4 +72,50 @@ object AlarmNotificationHelper {
             AppLog.log("E", NOTIF_LOG_TAG, ERROR_NOTIFICATION_DENIED)
         }
     }
+
+    fun showBootRingingFallbackNotification(context: Context, alarmId: Long) {
+        ensureChannel(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                AppLog.log("E", NOTIF_LOG_TAG, ERROR_NOTIFICATION_DENIED)
+                return
+            }
+        }
+
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            putExtra(EXTRA_FROM_ALARM, true)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val pendingOpen = PendingIntent.getActivity(
+            context,
+            alarmId.toInt(),
+            openIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        val notification = NotificationCompat.Builder(context, ALARM_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_alarm_notification)
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(context.getString(R.string.notification_ringing_body))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setContentIntent(pendingOpen)
+            .setFullScreenIntent(pendingOpen, true)
+            .build()
+
+        runCatching {
+            NotificationManagerCompat.from(context).notify(ALARM_NOTIFICATION_ID, notification)
+        }.onFailure {
+            AppLog.log("E", NOTIF_LOG_TAG, ERROR_NOTIFICATION_DENIED)
+        }
+    }
 }
