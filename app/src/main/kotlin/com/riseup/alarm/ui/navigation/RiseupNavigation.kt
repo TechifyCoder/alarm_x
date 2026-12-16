@@ -18,6 +18,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,12 +36,15 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
+import com.riseup.alarm.session.SessionState
 import com.riseup.alarm.ui.edit.EditAlarmScreen
 import com.riseup.alarm.ui.home.ExactAlarmDeniedDialog
 import com.riseup.alarm.ui.home.HomeScreen
 import com.riseup.alarm.ui.home.rememberAddAlarmWithNotificationFlow
 import com.riseup.alarm.ui.icons.AlarmOutlineIcon
 import com.riseup.alarm.ui.icons.SettingsOutlineIcon
+import com.riseup.alarm.ui.ringing.MissionPlaceholderScreen
+import com.riseup.alarm.ui.ringing.RingingScreen
 import com.riseup.alarm.ui.screens.PlaceholderScreen
 import com.riseup.alarm.ui.settings.DiagnosticsScreen
 import com.riseup.alarm.ui.settings.SettingsScreen
@@ -56,9 +60,38 @@ fun RiseupNavigation(
     val currentRoute = backStack.lastOrNull()
     val showBottomBar = currentRoute == HomeRoute || currentRoute == SettingsRoute
     val exactAlarmDenied by AppContainer.realAlarmScheduler.exactAlarmDenied.collectAsStateWithLifecycle()
+    val session by AppContainer.sessionRepository.session.collectAsStateWithLifecycle()
     val addAlarmWithPermission = rememberAddAlarmWithNotificationFlow(
         onProceed = { backStack.add(EditRoute(alarmId = null)) },
     )
+
+    LaunchedEffect(session.state) {
+        when (session.state) {
+            SessionState.RINGING -> {
+                if (backStack.lastOrNull() != RingingRoute) {
+                    backStack.clear()
+                    backStack.add(RingingRoute)
+                }
+            }
+            SessionState.MISSION -> {
+                if (backStack.lastOrNull() != MissionPlaceholderRoute) {
+                    backStack.clear()
+                    backStack.add(MissionPlaceholderRoute)
+                }
+            }
+            SessionState.IDLE,
+            SessionState.COMPLETED,
+            SessionState.INTERRUPTED,
+            -> {
+                val last = backStack.lastOrNull()
+                if (last == RingingRoute || last == MissionPlaceholderRoute) {
+                    backStack.clear()
+                    backStack.add(HomeRoute)
+                }
+            }
+            else -> Unit
+        }
+    }
 
     ExactAlarmDeniedDialog(
         visible = exactAlarmDenied,
@@ -101,7 +134,8 @@ fun RiseupNavigation(
                 rememberViewModelStoreNavEntryDecorator(),
             ),
             onBack = {
-                if (backStack.size > 1) {
+                val last = backStack.lastOrNull()
+                if (last != RingingRoute && last != MissionPlaceholderRoute && backStack.size > 1) {
                     backStack.removeLastOrNull()
                 }
             },
@@ -141,6 +175,12 @@ fun RiseupNavigation(
                             }
                         },
                     )
+                }
+                entry<RingingRoute> {
+                    RingingScreen(session = session)
+                }
+                entry<MissionPlaceholderRoute> {
+                    MissionPlaceholderScreen()
                 }
             },
         )

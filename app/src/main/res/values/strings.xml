@@ -125,4 +125,11 @@
     <string name="notification_denied_body">Turn on notifications in settings to see your alarm on the lock screen.</string>
     <string name="developer_fire_test_alarm">Fire test alarm in 10 s</string>
     <string name="developer_test_alarm_scheduled">Test alarm scheduled for 10 s from now.</string>
+
+    <string name="notification_ringing_body">Alarm ringing. Open Riseup to finish your missions.</string>
+    <string name="ringing_test_alarm_label">Test alarm</string>
+    <string name="ringing_mission_progress">Mission %1$d of %2$d</string>
+    <string name="ringing_start_mission">Start mission</string>
+    <string name="ringing_locked_caption">Locked until missions are done.</string>
+    <string name="mission_placeholder_body">Missions arrive in the next update.</string>
 </resources>
