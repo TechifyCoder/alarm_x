@@ -1,0 +1,305 @@
+package com.riseup.alarm.shield
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.KeyguardManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.telecom.TelecomManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
+import android.view.inputmethod.InputMethodManager
+import com.riseup.alarm.AppContainer
+import com.riseup.alarm.MainActivity
+import com.riseup.alarm.diag.AppLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * Accessibility shield keeping Riseup visible during enforced alarm session states.
+ * Never reads or logs window text or user content; inspects only package and class names.
+ */
+class RiseupAccessibilityService : AccessibilityService() {
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var sessionObserverJob: Job? = null
+    private var verificationJob: Job? = null
+    private var lastInterventionAtMs: Long = 0L
+    private var lostLogged: Boolean = false
+    private var cachedSettingsPackages: Set<String> = ShieldEnvironment.DEFAULT_SETTINGS_PACKAGES
+    private var cachedImePackages: Set<String> = emptySet()
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        AppContainer.init(applicationContext)
+        isServiceConnected = true
+        lostLogged = false
+        ensureFallbackServiceInfo()
+        refreshCachedPackages()
+        startSessionObserver()
+        AppLog.log("I", SHIELD_SERVICE_TAG, "shield service connected")
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event == null) return
+        val eventType = event.eventType
+
+        if (eventType == AccessibilityEvent.TYPE_VIEW_CLICKED ||
+            eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED ||
+            eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START ||
+            eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_END
+        ) {
+            InteractionClock.recordInteraction(System.currentTimeMillis())
+        }
+
+        if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        ) {
+            return
+        }
+
+        val sessionState = AppContainer.sessionRepository.session.value.state
+        if (!isEnforcedSessionState(sessionState)) return
+
+        val env = currentEnvironment()
+        val callActive = currentCallActive()
+        val coordinator = AppContainer.shieldCoordinator
+
+        val candidates = collectWindowPackageClasses(event)
+        for ((pkg, cls) in candidates) {
+            val verdict = coordinator.evaluateWindow(
+                pkg = pkg,
+                cls = cls,
+                sessionState = sessionState,
+                callActive = callActive,
+                env = env,
+            )
+            if (verdict == ShieldVerdict.SUSPEND) {
+                verificationJob?.cancel()
+                return
+            }
+            val threat = ShieldPolicy.classifyThreat(pkg, cls, verdict)
+            if (threat != ShieldThreatAction.NONE) {
+                enforceThreatAction(pkg, threat)
+                return
+            }
+        }
+    }
+
+    override fun onInterrupt() {
+        verificationJob?.cancel()
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        logIfLostMidSession()
+        isServiceConnected = false
+        return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        logIfLostMidSession()
+        isServiceConnected = false
+        verificationJob?.cancel()
+        sessionObserverJob?.cancel()
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
+    private fun logIfLostMidSession() {
+        if (lostLogged) return
+        val state = runCatching { AppContainer.sessionRepository.session.value.state }.getOrNull()
+        if (state != null && isEnforcedSessionState(state)) {
+            lostLogged = true
+            AppLog.log("W", SHIELD_SERVICE_TAG, LOG_SHIELD_LOST)
+        }
+    }
+
+    private fun startSessionObserver() {
+        sessionObserverJob?.cancel()
+        sessionObserverJob = serviceScope.launch {
+            AppContainer.sessionRepository.session.collect { session ->
+                AppContainer.shieldCoordinator.onSessionStateChanged(session.state)
+                if (!isEnforcedSessionState(session.state)) {
+                    verificationJob?.cancel()
+                }
+            }
+        }
+    }
+
+    private fun ensureFallbackServiceInfo() {
+        val current = serviceInfo ?: return
+        if (current.flags and AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS == 0) {
+            current.flags = current.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            current.notificationTimeout = 50L
+            runCatching { setServiceInfo(current) }
+        }
+    }
+
+    private fun collectWindowPackageClasses(event: AccessibilityEvent): List<Pair<String?, String?>> {
+        val list = mutableListOf<Pair<String?, String?>>()
+        val eventPkg = event.packageName?.toString()
+        val eventCls = event.className?.toString()
+        if (!eventPkg.isNullOrBlank() || !eventCls.isNullOrBlank()) {
+            list += eventPkg to eventCls
+        }
+        val activeWindows: List<AccessibilityWindowInfo> = runCatching { windows }.getOrDefault(emptyList())
+        for (window in activeWindows) {
+            val root = runCatching { window.root }.getOrNull()
+            if (root != null) {
+                try {
+                    val pkg = root.packageName?.toString()
+                    val cls = root.className?.toString()
+                    if (!pkg.isNullOrBlank() || !cls.isNullOrBlank()) {
+                        list += pkg to cls
+                    }
+                } finally {
+                    runCatching { root.recycle() }
+                }
+            }
+        }
+        return list
+    }
+
+    private fun enforceThreatAction(pkg: String?, threat: ShieldThreatAction) {
+        val now = System.currentTimeMillis()
+        if ((now - lastInterventionAtMs) < INTERVENTION_COOLDOWN_MS) return
+        lastInterventionAtMs = now
+
+        val logPkg = pkg?.takeIf { it.isNotBlank() } ?: "unknown"
+        AppLog.log("W", SHIELD_SERVICE_TAG, "shield blocked pkg=$logPkg")
+
+        when (threat) {
+            ShieldThreatAction.NONE -> Unit
+            ShieldThreatAction.DISMISS_NOTIFICATION_SHADE -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+                } else {
+                    performGlobalAction(GLOBAL_ACTION_BACK)
+                }
+            }
+            ShieldThreatAction.DISMISS_POWER_MENU -> {
+                performGlobalAction(GLOBAL_ACTION_BACK)
+                relaunchMainActivity()
+            }
+            ShieldThreatAction.BRING_RISEUP_TO_FRONT -> {
+                relaunchMainActivity()
+                scheduleFrontVerification()
+            }
+        }
+    }
+
+    private fun relaunchMainActivity() {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            )
+        }
+        runCatching { startActivity(intent) }
+    }
+
+    private fun scheduleFrontVerification() {
+        verificationJob?.cancel()
+        verificationJob = serviceScope.launch {
+            delay(RELAUNCH_VERIFY_DELAY_MS)
+            val state = AppContainer.sessionRepository.session.value.state
+            if (!isEnforcedSessionState(state) || currentCallActive()) return@launch
+            if (!isOwnPackageInFront()) {
+                performGlobalAction(GLOBAL_ACTION_BACK)
+                delay(GLOBAL_ACTION_STEP_DELAY_MS)
+                performGlobalAction(GLOBAL_ACTION_HOME)
+                delay(GLOBAL_ACTION_STEP_DELAY_MS)
+                relaunchMainActivity()
+            }
+        }
+    }
+
+    private fun isOwnPackageInFront(): Boolean {
+        val activeWindows = runCatching { windows }.getOrDefault(emptyList())
+        for (window in activeWindows) {
+            if (!window.isFocused && !window.isActive) continue
+            val root = runCatching { window.root }.getOrNull()
+            if (root != null) {
+                try {
+                    if (root.packageName?.toString() == packageName) return true
+                } finally {
+                    runCatching { root.recycle() }
+                }
+            }
+        }
+        return false
+    }
+
+    private fun currentCallActive(): Boolean {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        val mode = audioManager?.mode ?: AudioManager.MODE_NORMAL
+        return isAudioCallModeActive(mode)
+    }
+
+    private fun currentEnvironment(): ShieldEnvironment {
+        val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        val telecomManager = getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
+        val defaultDialer = runCatching { telecomManager?.defaultDialerPackage }.getOrNull()
+        refreshCachedPackages()
+        return ShieldEnvironment(
+            ownPackage = packageName,
+            enabledImePackages = cachedImePackages,
+            defaultDialerPackage = defaultDialer,
+            settingsPackages = cachedSettingsPackages,
+            keyguardLocked = keyguardManager?.isKeyguardLocked == true,
+        )
+    }
+
+    private fun refreshCachedPackages() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        cachedImePackages = runCatching {
+            imm?.enabledInputMethodList?.mapNotNull { it.packageName }?.toSet().orEmpty()
+        }.getOrDefault(emptySet())
+
+        val pm = packageManager
+        val intents = listOf(
+            Intent(Settings.ACTION_SETTINGS),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")),
+            Intent(Settings.ACTION_MANAGE_ALL_APPLICATIONS_SETTINGS),
+        )
+        val resolved = mutableSetOf<String>()
+        resolved += ShieldEnvironment.DEFAULT_SETTINGS_PACKAGES
+        intents.forEach { intent ->
+            val matches = runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0L))
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.queryIntentActivities(intent, 0)
+                }
+            }.getOrDefault(emptyList())
+            matches.forEach { info ->
+                info.activityInfo?.packageName?.let(resolved::add)
+            }
+        }
+        cachedSettingsPackages = resolved
+    }
+
+    companion object {
+        private const val SHIELD_SERVICE_TAG = "ShieldService"
+        private const val INTERVENTION_COOLDOWN_MS = 150L
+        private const val RELAUNCH_VERIFY_DELAY_MS = 400L
+        private const val GLOBAL_ACTION_STEP_DELAY_MS = 80L
+        const val LOG_SHIELD_LOST = "shield service lost"
+
+        @Volatile
+        var isServiceConnected: Boolean = false
+            private set
+    }
+}

@@ -16,6 +16,7 @@ import com.riseup.alarm.engine.RealAlarmScheduler
 import com.riseup.alarm.engine.RealReliabilityGate
 import com.riseup.alarm.engine.RecoveryCoordinator
 import com.riseup.alarm.engine.ReliabilityGate
+import com.riseup.alarm.shield.ShieldCoordinator
 import com.riseup.alarm.engine.riseupAlarmMetaDataStore
 import com.riseup.alarm.reliability.AndroidReliabilitySignalReader
 import com.riseup.alarm.reliability.ReliabilityChecker
@@ -60,6 +61,8 @@ object AppContainer {
 
     lateinit var recoveryCoordinator: RecoveryCoordinator
         private set
+    lateinit var shieldCoordinator: ShieldCoordinator
+        private set
 
     fun init(context: Context) {
         if (::db.isInitialized) return
@@ -94,5 +97,6 @@ object AppContainer {
             sessionRepository = sessionRepository,
             startRingingService = { alarmId -> AlarmRingingService.start(appContext, alarmId) },
         )
+        shieldCoordinator = ShieldCoordinator()
     }
 }

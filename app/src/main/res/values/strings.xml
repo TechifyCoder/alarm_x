@@ -277,4 +277,10 @@
     <string name="developer_cancelled_pending_done">Pending alarms cancelled.</string>
     <string name="developer_run_watchdog_now">Run watchdog now</string>
     <string name="developer_watchdog_done">Watchdog check complete.</string>
+    <string name="accessibility_service_label">Riseup shield</string>
+    <string name="accessibility_service_description">Keeps the Riseup alarm screen visible while an alarm or mission is active.</string>
+    <string name="developer_shield_test_mode">Shield test mode</string>
+    <string name="developer_shield_test_active">Shield test mode (2 min active)</string>
+    <string name="developer_shield_test_started">Shield test mode active for 2 min.</string>
+    <string name="developer_shield_test_stopped">Shield test mode off.</string>
 </resources>

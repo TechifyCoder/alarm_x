@@ -1,6 +1,6 @@
 # Riseup
 
-Android app for Riseup (`com.riseup.alarm`, version `0.1.15`, versionCode `15`), built with Kotlin, Jetpack Compose, Material 3, Navigation 3, Room (KSP), kotlinx-serialization-json, DataStore Preferences, and WorkManager (`androidx.work:work-runtime-ktx:2.12.0`). Includes boot/process-death session recovery decisions, a 15-minute `alarm_watchdog` worker, Developer watchdog controls, and a 60-second alarm self-test in Reliability Center.
+Android app for Riseup (`com.riseup.alarm`, version `0.1.16`, versionCode `16`), built with Kotlin, Jetpack Compose, Material 3, Navigation 3, Room (KSP), kotlinx-serialization-json, DataStore Preferences, and WorkManager (`androidx.work:work-runtime-ktx:2.12.0`). Includes the accessibility-based shield (`RiseupAccessibilityService`), `ShieldPolicy` enforcement with call/timeout/test-mode safety valves, and `InteractionClock`.
 
 ## UI rules
 
@@ -8,7 +8,9 @@ See [docs/UI_RULES.md](docs/UI_RULES.md).
 
 ## HOW TO TEST
 
-a. Reliability > Run 60-second alarm test, lock the phone, swipe the app away. Expected: rings at 60 s, result "Passed".
-b. Developer > Cancel all pending alarms, then Run watchdog now. Expected: log "watchdog re-armed".
-c. Start a test alarm, then reboot while it rings. Expected: ringing resumes after boot.
-d. adb shell dumpsys jobscheduler | grep -i riseup. Expected: the watchdog job is listed.
+a. Enable the service manually (prompt 17 adds a guide): Settings > Accessibility > Riseup.
+b. Developer > Shield test mode, then fire a test alarm.
+c. Try opening Settings from the notification shade. Expected: the shade closes, Riseup stays in front.
+d. Try Recents and the power menu. Expected: returns to Riseup.
+e. Make a phone call to the device during ringing. Expected: the call screen is usable.
+f. Safety: adb shell settings put secure enabled_accessibility_services "" turns the service off.

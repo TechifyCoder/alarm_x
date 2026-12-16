@@ -17,6 +17,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,7 @@ import com.riseup.alarm.engine.AlarmWatchdogScheduler
 import com.riseup.alarm.engine.TEST_ALARM_ID
 import com.riseup.alarm.session.SessionEvent
 import com.riseup.alarm.session.SessionReduction
+import com.riseup.alarm.shield.SHIELD_TEST_MODE_MS
 import com.riseup.alarm.ui.icons.ChevronRightOutlineIcon
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
@@ -221,6 +223,15 @@ fun SettingsScreen(
                     val forceFinishMessage = stringResource(R.string.developer_force_finish_done)
                     val cancelledPendingMessage = stringResource(R.string.developer_cancelled_pending_done)
                     val watchdogRunMessage = stringResource(R.string.developer_watchdog_done)
+                    val shieldTestModeActive by AppContainer.shieldCoordinator.testModeActive.collectAsStateWithLifecycle()
+                    val shieldTestStartedMessage = stringResource(R.string.developer_shield_test_started)
+                    val shieldTestStoppedMessage = stringResource(R.string.developer_shield_test_stopped)
+                    LaunchedEffect(shieldTestModeActive) {
+                        if (shieldTestModeActive) {
+                            delay(SHIELD_TEST_MODE_MS + 50L)
+                            AppContainer.shieldCoordinator.refreshTestModeState()
+                        }
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -389,6 +400,35 @@ fun SettingsScreen(
                             text = stringResource(R.string.developer_run_watchdog_now),
                             style = MaterialTheme.typography.bodyLarge,
                             color = colors.textPrimary,
+                        )
+                        ChevronRightOutlineIcon(tint = colors.textMuted)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable {
+                                if (shieldTestModeActive) {
+                                    AppContainer.shieldCoordinator.disableTestMode()
+                                    Toast.makeText(context, shieldTestStoppedMessage, Toast.LENGTH_SHORT).show()
+                                } else {
+                                    AppContainer.shieldCoordinator.enableTestMode()
+                                    Toast.makeText(context, shieldTestStartedMessage, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            .padding(vertical = RiseupSpacing.Space8),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (shieldTestModeActive) {
+                                stringResource(R.string.developer_shield_test_active)
+                            } else {
+                                stringResource(R.string.developer_shield_test_mode)
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (shieldTestModeActive) colors.accent else colors.textPrimary,
                         )
                         ChevronRightOutlineIcon(tint = colors.textMuted)
                     }
