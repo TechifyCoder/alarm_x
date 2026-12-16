@@ -4,6 +4,10 @@ import com.riseup.alarm.diag.AppLog
 import com.riseup.alarm.session.AlarmSession
 import com.riseup.alarm.session.SessionRepository
 import com.riseup.alarm.session.SessionState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 sealed interface BootRecoveryAction {
     data object NoOp : BootRecoveryAction
@@ -55,10 +59,44 @@ class RecoveryCoordinator(
     private val isServiceRunning: () -> Boolean = { AlarmRingingService.isRunning },
     private val startRingingService: (Long) -> Unit,
     private val logInfo: (String) -> Unit = { msg -> AppLog.log("I", RECOVERY_TAG, msg) },
+    private val onResumePrep: (suspend (AlarmSession) -> Unit)? = null,
+    private val onFinishOrMonitor: (suspend (AlarmSession) -> Unit)? = null,
+    private val recoveryScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
     suspend fun recoverFromPersistedSession(): BootRecoveryAction {
         val session = sessionRepository.refresh()
-        return recoverForSession(session)
+        val action = decideBootRecovery(session, clockMillis())
+        when (action) {
+            BootRecoveryAction.NoOp -> Unit
+            BootRecoveryAction.ResumeRinging -> {
+                if (shouldResumeRingingService(action, isServiceRunning())) {
+                    logInfo("resuming ringing service alarmId=${session.alarmId}")
+                    startRingingService(session.alarmId)
+                }
+            }
+            BootRecoveryAction.ResumePrep -> {
+                val handler = onResumePrep
+                if (handler != null) {
+                    handler(session)
+                } else {
+                    logInfo("TODO executor action=ResumePrep")
+                }
+            }
+            BootRecoveryAction.FinishOrMonitor -> {
+                val handler = onFinishOrMonitor
+                if (handler != null) {
+                    handler(session)
+                } else {
+                    logInfo("TODO executor action=FinishOrMonitor")
+                }
+            }
+            BootRecoveryAction.InterruptAndRelapse,
+            BootRecoveryAction.Complete,
+            -> {
+                logInfo("TODO executor action=${action::class.simpleName}")
+            }
+        }
+        return action
     }
 
     fun recoverForSession(session: AlarmSession?): BootRecoveryAction {
@@ -71,8 +109,22 @@ class RecoveryCoordinator(
                     startRingingService(session.alarmId)
                 }
             }
-            BootRecoveryAction.ResumePrep,
-            BootRecoveryAction.FinishOrMonitor,
+            BootRecoveryAction.ResumePrep -> {
+                val handler = onResumePrep
+                if (handler != null && session != null) {
+                    recoveryScope.launch { handler(session) }
+                } else {
+                    logInfo("TODO executor action=ResumePrep")
+                }
+            }
+            BootRecoveryAction.FinishOrMonitor -> {
+                val handler = onFinishOrMonitor
+                if (handler != null && session != null) {
+                    recoveryScope.launch { handler(session) }
+                } else {
+                    logInfo("TODO executor action=FinishOrMonitor")
+                }
+            }
             BootRecoveryAction.InterruptAndRelapse,
             BootRecoveryAction.Complete,
             -> {

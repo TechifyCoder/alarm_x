@@ -305,4 +305,13 @@
     <string name="settings_emergency_passes_label">Emergency passes per month</string>
     <string name="title_missions_done">Missions complete</string>
     <string name="title_prep">Prep time</string>
+    <string name="missions_done_title">You are up.</string>
+    <string name="missions_done_start_studying">Start studying now</string>
+    <string name="missions_done_take_prep">Take prep time</string>
+    <string name="missions_done_session_complete">Session complete.</string>
+    <string name="action_done">Done</string>
+    <string name="prep_body_hint">Freshen up. Drink water. Come back ready.</string>
+    <string name="prep_button_ready">I am ready</string>
+    <string name="monitor_placeholder_body">Monitoring starts in the next update.</string>
+    <string name="dev_monitor_finish">[DEV] Finish</string>
 </resources>

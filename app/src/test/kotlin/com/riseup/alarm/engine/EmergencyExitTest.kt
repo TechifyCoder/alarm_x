@@ -185,11 +185,12 @@ class EmergencyExitTest {
         val dir = Files.createTempDirectory("riseup_em_kill").toFile()
         val sessionFile = File(dir, "session.preferences_pb")
         try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = backgroundScope,
+                produceFile = { sessionFile },
+            )
             val repoBeforeKill = SessionRepository(
-                dataStore = PreferenceDataStoreFactory.create(
-                    scope = backgroundScope,
-                    produceFile = { sessionFile },
-                ),
+                dataStore = dataStore,
                 scope = backgroundScope,
                 logInfo = {},
                 logError = {},
@@ -206,10 +207,7 @@ class EmergencyExitTest {
 
             // Simulate process restart reading the same persisted session DataStore.
             val repoAfterRestart = SessionRepository(
-                dataStore = PreferenceDataStoreFactory.create(
-                    scope = backgroundScope,
-                    produceFile = { sessionFile },
-                ),
+                dataStore = dataStore,
                 scope = backgroundScope,
                 logInfo = {},
                 logError = {},
@@ -245,9 +243,9 @@ class EmergencyExitTest {
             dir.deleteRecursively()
         }
 
-        val dialIntent = buildEmergencyDialIntent()
-        assertEquals(Intent.ACTION_DIAL, dialIntent.action)
-        assertEquals("tel:112", dialIntent.data?.toString())
+        val (action, uriString) = emergencyDialActionAndUri()
+        assertEquals(Intent.ACTION_DIAL, action)
+        assertEquals("tel:112", uriString)
 
         val env = ShieldEnvironment(
             ownPackage = "com.riseup.alarm",

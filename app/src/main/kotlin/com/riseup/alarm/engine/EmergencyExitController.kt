@@ -148,6 +148,9 @@ class EmergencyExitExecutor(
     }
 }
 
+fun emergencyDialActionAndUri(): Pair<String, String> =
+    Intent.ACTION_DIAL to EMERGENCY_NUMBER_URI
+
 fun buildEmergencyDialIntent(): Intent =
     Intent(Intent.ACTION_DIAL, Uri.parse(EMERGENCY_NUMBER_URI)).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

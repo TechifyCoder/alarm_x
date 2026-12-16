@@ -111,11 +111,7 @@ class MissionHostViewModel(
         completedIndex = current.missionIndex
         val isLast = current.missionIndex >= current.missions.lastIndex
 
-        val reduction = sessionRepository.apply(SessionEvent.MissionDone(isLast = isLast))
-        if (reduction is SessionReduction.Ok && reduction.session.state == SessionState.MISSIONS_DONE) {
-            // TODO prompt 19
-            sessionRepository.apply(SessionEvent.Finish)
-        }
+        sessionRepository.apply(SessionEvent.MissionDone(isLast = isLast))
     }
 
     companion object {

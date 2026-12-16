@@ -38,6 +38,9 @@ class RescheduleReceiver : BroadcastReceiver() {
             try {
                 AppContainer.realAlarmScheduler.scheduleAllAndAwait()
                 AlarmWatchdogScheduler.schedulePeriodic(appContext)
+                if (action == Intent.ACTION_TIME_CHANGED) {
+                    AppContainer.prepTransitionCoordinator.handleWallClockChange()
+                }
                 if (action in RECOVERY_ACTIONS) {
                     AppContainer.recoveryCoordinator.recoverFromPersistedSession()
                 }

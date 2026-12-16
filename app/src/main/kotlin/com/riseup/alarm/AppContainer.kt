@@ -12,10 +12,14 @@ import com.riseup.alarm.diag.riseupDevConfigDataStore
 import com.riseup.alarm.engine.AlarmMetaStore
 import com.riseup.alarm.engine.AlarmRingingService
 import com.riseup.alarm.engine.AlarmSchedulerPort
+import com.riseup.alarm.engine.AndroidPrepAlarmPort
+import com.riseup.alarm.engine.PrepAlarmPort
+import com.riseup.alarm.engine.PrepTransitionCoordinator
 import com.riseup.alarm.engine.RealAlarmScheduler
 import com.riseup.alarm.engine.RealReliabilityGate
 import com.riseup.alarm.engine.RecoveryCoordinator
 import com.riseup.alarm.engine.ReliabilityGate
+import com.riseup.alarm.engine.SoftChimePlayer
 import com.riseup.alarm.shield.ShieldCoordinator
 import com.riseup.alarm.engine.riseupAlarmMetaDataStore
 import com.riseup.alarm.reliability.AndroidReliabilitySignalReader
@@ -67,6 +71,10 @@ object AppContainer {
 
     lateinit var recoveryCoordinator: RecoveryCoordinator
         private set
+    lateinit var prepAlarmPort: PrepAlarmPort
+        private set
+    lateinit var prepTransitionCoordinator: PrepTransitionCoordinator
+        private set
     lateinit var shieldCoordinator: ShieldCoordinator
         private set
 
@@ -115,9 +123,29 @@ object AppContainer {
         realAlarmScheduler = realScheduler
         scheduler = realScheduler
         reliabilityGate = RealReliabilityGate(reliabilityChecker)
+        val androidPrepPort = AndroidPrepAlarmPort(appContext)
+        prepAlarmPort = androidPrepPort
+        prepTransitionCoordinator = PrepTransitionCoordinator(
+            alarmRepository = alarmRepository,
+            sessionRepository = sessionRepository,
+            prepAlarmPort = androidPrepPort,
+            onPrepEndCue = {
+                SoftChimePlayer.playOnce(appContext)
+                SoftChimePlayer.wakeScreenBriefly(appContext)
+            },
+        )
         recoveryCoordinator = RecoveryCoordinator(
             sessionRepository = sessionRepository,
             startRingingService = { alarmId -> AlarmRingingService.start(appContext, alarmId) },
+            onResumePrep = { session ->
+                prepTransitionCoordinator.ensurePrepAlarmScheduled(session)
+            },
+            onFinishOrMonitor = { session ->
+                prepTransitionCoordinator.completePrep(
+                    playChimeAndWake = true,
+                    expectedPrepEndsAt = session.prepEndsAt,
+                )
+            },
         )
     }
 }

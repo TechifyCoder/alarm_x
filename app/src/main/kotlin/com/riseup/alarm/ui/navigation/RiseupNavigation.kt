@@ -37,6 +37,7 @@ import androidx.navigation3.ui.NavDisplay
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.missions.MissionHostScreen
+import com.riseup.alarm.session.EndReason
 import com.riseup.alarm.session.SessionState
 import com.riseup.alarm.ui.edit.EditAlarmScreen
 import com.riseup.alarm.ui.home.ExactAlarmDeniedDialog
@@ -45,6 +46,7 @@ import com.riseup.alarm.ui.home.rememberAddAlarmWithNotificationFlow
 import com.riseup.alarm.ui.icons.AlarmOutlineIcon
 import com.riseup.alarm.ui.icons.SettingsOutlineIcon
 import com.riseup.alarm.ui.ringing.MissionsDoneScreen
+import com.riseup.alarm.ui.ringing.MonitorPlaceholderScreen
 import com.riseup.alarm.ui.ringing.PrepScreen
 import com.riseup.alarm.ui.ringing.RingingScreen
 import com.riseup.alarm.ui.screens.OnboardingScreen
@@ -96,15 +98,27 @@ fun RiseupNavigation(
                     backStack.add(PrepRoute)
                 }
             }
+            SessionState.MONITORING -> {
+                if (backStack.lastOrNull() != MonitorPlaceholderRoute) {
+                    backStack.clear()
+                    backStack.add(MonitorPlaceholderRoute)
+                }
+            }
             SessionState.IDLE,
             SessionState.COMPLETED,
             SessionState.INTERRUPTED,
             -> {
                 val last = backStack.lastOrNull()
-                if (last == RingingRoute ||
-                    last == MissionPlaceholderRoute ||
-                    last == MissionsDoneRoute ||
-                    last == PrepRoute
+                val keepCompleteScreen = last == MissionsDoneRoute &&
+                    session.state == SessionState.COMPLETED &&
+                    session.endReason == EndReason.DONE
+                if (!keepCompleteScreen && (
+                        last == RingingRoute ||
+                            last == MissionPlaceholderRoute ||
+                            last == MissionsDoneRoute ||
+                            last == PrepRoute ||
+                            last == MonitorPlaceholderRoute
+                        )
                 ) {
                     backStack.clear()
                     backStack.add(HomeRoute)
@@ -160,6 +174,7 @@ fun RiseupNavigation(
                     last != MissionPlaceholderRoute &&
                     last != MissionsDoneRoute &&
                     last != PrepRoute &&
+                    last != MonitorPlaceholderRoute &&
                     backStack.size > 1
                 ) {
                     backStack.removeLastOrNull()
@@ -257,10 +272,19 @@ fun RiseupNavigation(
                     MissionHostScreen(session = session)
                 }
                 entry<MissionsDoneRoute> {
-                    MissionsDoneScreen()
+                    MissionsDoneScreen(
+                        session = session,
+                        onNavigateHome = {
+                            backStack.clear()
+                            backStack.add(HomeRoute)
+                        },
+                    )
                 }
                 entry<PrepRoute> {
-                    PrepScreen()
+                    PrepScreen(session = session)
+                }
+                entry<MonitorPlaceholderRoute> {
+                    MonitorPlaceholderScreen()
                 }
             },
         )

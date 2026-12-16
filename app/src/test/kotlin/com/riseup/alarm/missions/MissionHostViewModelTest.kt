@@ -75,7 +75,7 @@ class MissionHostViewModelTest {
             assertEquals(1, vm.uiState.value.totalMissions)
             vm.completeCurrentMission()
 
-            assertEquals(SessionState.COMPLETED, sessionRepo.refresh().state)
+            assertEquals(SessionState.MISSIONS_DONE, sessionRepo.refresh().state)
         } finally {
             dir.deleteRecursively()
         }
@@ -134,7 +134,7 @@ class MissionHostViewModelTest {
             assertEquals(savedProgress, vm2.uiState.value.startProgressJson)
 
             vm2.completeCurrentMission()
-            assertEquals(SessionState.COMPLETED, sessionRepo.refresh().state)
+            assertEquals(SessionState.MISSIONS_DONE, sessionRepo.refresh().state)
         } finally {
             dir.deleteRecursively()
         }
