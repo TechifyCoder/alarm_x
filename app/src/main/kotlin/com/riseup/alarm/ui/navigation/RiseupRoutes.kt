@@ -16,6 +16,8 @@ object RiseupRoutes {
     const val SHIELD_GUIDE = "shield_guide"
     const val RINGING = "ringing"
     const val MISSION_PLACEHOLDER = "mission_placeholder"
+    const val MISSIONS_DONE = "missions_done"
+    const val PREP = "prep"
 }
 
 @Serializable
@@ -47,6 +49,12 @@ data object RingingRoute : NavKey
 
 @Serializable
 data object MissionPlaceholderRoute : NavKey
+
+@Serializable
+data object MissionsDoneRoute : NavKey
+
+@Serializable
+data object PrepRoute : NavKey
 
 enum class RiseupTab(
     val route: NavKey,

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -21,6 +22,9 @@ data class UserSettings(
     val amoledBlack: Boolean = false,
     val heightCm: Int = SettingsStore.DEFAULT_HEIGHT_CM,
     val shieldDuringAlarms: Boolean = true,
+    val emergencyPassesPerMonth: Int = SettingsStore.DEFAULT_EMERGENCY_PASSES_PER_MONTH,
+    val emergencyUsedThisMonth: Int = 0,
+    val emergencyMonthKey: String = "",
 )
 
 class SettingsStore(
@@ -33,6 +37,11 @@ class SettingsStore(
             heightCm = (prefs[KEY_HEIGHT_CM] ?: DEFAULT_HEIGHT_CM)
                 .coerceIn(MIN_HEIGHT_CM, MAX_HEIGHT_CM),
             shieldDuringAlarms = prefs[KEY_SHIELD_DURING_ALARMS] ?: true,
+            emergencyPassesPerMonth = (prefs[KEY_EMERGENCY_PASSES_PER_MONTH]
+                ?: DEFAULT_EMERGENCY_PASSES_PER_MONTH)
+                .coerceIn(MIN_EMERGENCY_PASSES, MAX_EMERGENCY_PASSES),
+            emergencyUsedThisMonth = (prefs[KEY_EMERGENCY_USED_THIS_MONTH] ?: 0).coerceAtLeast(0),
+            emergencyMonthKey = prefs[KEY_EMERGENCY_MONTH_KEY].orEmpty(),
         )
     }
 
@@ -61,14 +70,81 @@ class SettingsStore(
         }
     }
 
+    suspend fun setEmergencyPassesPerMonth(passes: Int) {
+        val clamped = passes.coerceIn(MIN_EMERGENCY_PASSES, MAX_EMERGENCY_PASSES)
+        dataStore.edit { prefs ->
+            prefs[KEY_EMERGENCY_PASSES_PER_MONTH] = clamped
+        }
+    }
+
+    suspend fun syncEmergencyMonth(currentMonthKey: String): UserSettings {
+        var latest = UserSettings()
+        dataStore.edit { prefs ->
+            val storedMonth = prefs[KEY_EMERGENCY_MONTH_KEY].orEmpty()
+            val used = if (storedMonth == currentMonthKey) {
+                (prefs[KEY_EMERGENCY_USED_THIS_MONTH] ?: 0).coerceAtLeast(0)
+            } else {
+                0
+            }
+            if (storedMonth != currentMonthKey) {
+                prefs[KEY_EMERGENCY_MONTH_KEY] = currentMonthKey
+                prefs[KEY_EMERGENCY_USED_THIS_MONTH] = 0
+            }
+            latest = UserSettings(
+                onboardingDone = prefs[KEY_ONBOARDING_DONE] ?: false,
+                amoledBlack = prefs[KEY_AMOLED_BLACK] ?: false,
+                heightCm = (prefs[KEY_HEIGHT_CM] ?: DEFAULT_HEIGHT_CM)
+                    .coerceIn(MIN_HEIGHT_CM, MAX_HEIGHT_CM),
+                shieldDuringAlarms = prefs[KEY_SHIELD_DURING_ALARMS] ?: true,
+                emergencyPassesPerMonth = (prefs[KEY_EMERGENCY_PASSES_PER_MONTH]
+                    ?: DEFAULT_EMERGENCY_PASSES_PER_MONTH)
+                    .coerceIn(MIN_EMERGENCY_PASSES, MAX_EMERGENCY_PASSES),
+                emergencyUsedThisMonth = used,
+                emergencyMonthKey = currentMonthKey,
+            )
+        }
+        return latest
+    }
+
+    suspend fun consumeEmergencyPass(currentMonthKey: String): Boolean {
+        var usedPass = false
+        dataStore.edit { prefs ->
+            val perMonth = (prefs[KEY_EMERGENCY_PASSES_PER_MONTH]
+                ?: DEFAULT_EMERGENCY_PASSES_PER_MONTH)
+                .coerceIn(MIN_EMERGENCY_PASSES, MAX_EMERGENCY_PASSES)
+            val storedMonth = prefs[KEY_EMERGENCY_MONTH_KEY].orEmpty()
+            val currentUsed = if (storedMonth == currentMonthKey) {
+                (prefs[KEY_EMERGENCY_USED_THIS_MONTH] ?: 0).coerceAtLeast(0)
+            } else {
+                0
+            }
+            prefs[KEY_EMERGENCY_MONTH_KEY] = currentMonthKey
+            if ((perMonth - currentUsed) > 0) {
+                prefs[KEY_EMERGENCY_USED_THIS_MONTH] = currentUsed + 1
+                usedPass = true
+            } else {
+                prefs[KEY_EMERGENCY_USED_THIS_MONTH] = currentUsed
+                usedPass = false
+            }
+        }
+        return usedPass
+    }
+
     companion object {
         const val DEFAULT_HEIGHT_CM = 170
         const val MIN_HEIGHT_CM = 120
         const val MAX_HEIGHT_CM = 220
 
+        const val DEFAULT_EMERGENCY_PASSES_PER_MONTH = 2
+        const val MIN_EMERGENCY_PASSES = 0
+        const val MAX_EMERGENCY_PASSES = 5
+
         private val KEY_ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         private val KEY_AMOLED_BLACK = booleanPreferencesKey("amoled_black")
         private val KEY_HEIGHT_CM = intPreferencesKey("height_cm")
         private val KEY_SHIELD_DURING_ALARMS = booleanPreferencesKey("shield_during_alarms")
+        private val KEY_EMERGENCY_PASSES_PER_MONTH = intPreferencesKey("emergency_passes_per_month")
+        private val KEY_EMERGENCY_USED_THIS_MONTH = intPreferencesKey("emergency_used_this_month")
+        private val KEY_EMERGENCY_MONTH_KEY = stringPreferencesKey("emergency_month_key")
     }
 }

@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -49,6 +51,8 @@ import com.riseup.alarm.session.SessionEvent
 import com.riseup.alarm.session.SessionReduction
 import com.riseup.alarm.shield.SHIELD_TEST_MODE_MS
 import com.riseup.alarm.ui.icons.ChevronRightOutlineIcon
+import com.riseup.alarm.ui.icons.MinusOutlineIcon
+import com.riseup.alarm.ui.icons.PlusOutlineIcon
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
 import kotlin.math.roundToInt
@@ -218,6 +222,75 @@ fun SettingsScreen(
                         uncheckedBorderColor = colors.outline,
                     ),
                 )
+            }
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = colors.surface,
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(width = 1.dp, color = colors.outline),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .padding(horizontal = RiseupSpacing.Space16, vertical = RiseupSpacing.Space8),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_emergency_passes_label),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.textPrimary,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = RiseupSpacing.Space12),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space4),
+                ) {
+                    val passes = userSettings.emergencyPassesPerMonth
+                    IconButton(
+                        onClick = {
+                            heightScope.launch {
+                                AppContainer.settingsStore.setEmergencyPassesPerMonth(passes - 1)
+                            }
+                        },
+                        enabled = passes > SettingsStore.MIN_EMERGENCY_PASSES,
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    ) {
+                        MinusOutlineIcon(
+                            tint = if (passes > SettingsStore.MIN_EMERGENCY_PASSES) {
+                                colors.textPrimary
+                            } else {
+                                colors.textMuted
+                            },
+                        )
+                    }
+                    Text(
+                        text = passes.toString(),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.textPrimary,
+                    )
+                    IconButton(
+                        onClick = {
+                            heightScope.launch {
+                                AppContainer.settingsStore.setEmergencyPassesPerMonth(passes + 1)
+                            }
+                        },
+                        enabled = passes < SettingsStore.MAX_EMERGENCY_PASSES,
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    ) {
+                        PlusOutlineIcon(
+                            tint = if (passes < SettingsStore.MAX_EMERGENCY_PASSES) {
+                                colors.textPrimary
+                            } else {
+                                colors.textMuted
+                            },
+                        )
+                    }
+                }
             }
         }
         Surface(

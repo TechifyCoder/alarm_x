@@ -25,6 +25,10 @@
         <intent>
             <action android:name="android.settings.MANAGE_ALL_APPLICATIONS_SETTINGS" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+            <data android:scheme="tel" />
+        </intent>
     </queries>
 
     <application

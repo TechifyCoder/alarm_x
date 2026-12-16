@@ -295,4 +295,14 @@
     <string name="reliability_other_accessibility_apps">Other accessibility apps: %1$d</string>
     <string name="shield_guard_overlay_text">Riseup is keeping your alarm in front.</string>
     <string name="settings_shield_during_alarms">Shield during alarms</string>
+    <string name="emergency_button">Emergency</string>
+    <string name="emergency_exit_title">Emergency exit</string>
+    <string name="emergency_exit_passes_body">Hold the button for 30 seconds to stop the alarm. This uses 1 of your %1$d emergency passes this month (%2$d left).</string>
+    <string name="emergency_exit_no_passes_body">No emergency passes left this month. You can still exit by holding for 60 seconds. Your streak will reset.</string>
+    <string name="emergency_hold_to_exit">Hold to exit</string>
+    <string name="emergency_hold_seconds">%1$d / %2$d s</string>
+    <string name="emergency_call_number">Call emergency number</string>
+    <string name="settings_emergency_passes_label">Emergency passes per month</string>
+    <string name="title_missions_done">Missions complete</string>
+    <string name="title_prep">Prep time</string>
 </resources>

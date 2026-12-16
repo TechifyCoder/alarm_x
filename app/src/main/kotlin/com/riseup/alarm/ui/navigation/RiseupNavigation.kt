@@ -44,6 +44,8 @@ import com.riseup.alarm.ui.home.HomeScreen
 import com.riseup.alarm.ui.home.rememberAddAlarmWithNotificationFlow
 import com.riseup.alarm.ui.icons.AlarmOutlineIcon
 import com.riseup.alarm.ui.icons.SettingsOutlineIcon
+import com.riseup.alarm.ui.ringing.MissionsDoneScreen
+import com.riseup.alarm.ui.ringing.PrepScreen
 import com.riseup.alarm.ui.ringing.RingingScreen
 import com.riseup.alarm.ui.screens.OnboardingScreen
 import com.riseup.alarm.ui.settings.DiagnosticsScreen
@@ -82,12 +84,28 @@ fun RiseupNavigation(
                     backStack.add(MissionPlaceholderRoute)
                 }
             }
+            SessionState.MISSIONS_DONE -> {
+                if (backStack.lastOrNull() != MissionsDoneRoute) {
+                    backStack.clear()
+                    backStack.add(MissionsDoneRoute)
+                }
+            }
+            SessionState.PREP -> {
+                if (backStack.lastOrNull() != PrepRoute) {
+                    backStack.clear()
+                    backStack.add(PrepRoute)
+                }
+            }
             SessionState.IDLE,
             SessionState.COMPLETED,
             SessionState.INTERRUPTED,
             -> {
                 val last = backStack.lastOrNull()
-                if (last == RingingRoute || last == MissionPlaceholderRoute) {
+                if (last == RingingRoute ||
+                    last == MissionPlaceholderRoute ||
+                    last == MissionsDoneRoute ||
+                    last == PrepRoute
+                ) {
                     backStack.clear()
                     backStack.add(HomeRoute)
                 }
@@ -138,7 +156,12 @@ fun RiseupNavigation(
             ),
             onBack = {
                 val last = backStack.lastOrNull()
-                if (last != RingingRoute && last != MissionPlaceholderRoute && backStack.size > 1) {
+                if (last != RingingRoute &&
+                    last != MissionPlaceholderRoute &&
+                    last != MissionsDoneRoute &&
+                    last != PrepRoute &&
+                    backStack.size > 1
+                ) {
                     backStack.removeLastOrNull()
                 }
             },
@@ -232,6 +255,12 @@ fun RiseupNavigation(
                 }
                 entry<MissionPlaceholderRoute> {
                     MissionHostScreen(session = session)
+                }
+                entry<MissionsDoneRoute> {
+                    MissionsDoneScreen()
+                }
+                entry<PrepRoute> {
+                    PrepScreen()
                 }
             },
         )

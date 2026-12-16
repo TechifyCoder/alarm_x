@@ -28,6 +28,7 @@ data class ShieldEnvironment(
     val defaultDialerPackage: String? = null,
     val settingsPackages: Set<String> = DEFAULT_SETTINGS_PACKAGES,
     val keyguardLocked: Boolean = false,
+    val dialerPackages: Set<String> = emptySet(),
 ) {
     companion object {
         val DEFAULT_SETTINGS_PACKAGES = setOf(
@@ -126,6 +127,7 @@ object ShieldPolicy {
 
         if (cleanPkg.isNotEmpty() && (
                 cleanPkg == env.defaultDialerPackage ||
+                    cleanPkg in env.dialerPackages ||
                     pkgLower.contains("incallui") ||
                     pkgLower.contains("telecom")
                 )

@@ -115,6 +115,7 @@ fun openSettingsFixForItem(
         )
         ReliabilityItemId.AUTOSTART -> buildAutostartIntents(Build.MANUFACTURER)
         ReliabilityItemId.ACTIVITY -> listOf(buildAppDetailsIntent(pkg))
+        ReliabilityItemId.ACCESSIBILITY_SHIELD -> listOf(buildAccessibilitySettingsIntent())
     }
     launchIntentWithAppDetailsFallback(
         intents = primary,

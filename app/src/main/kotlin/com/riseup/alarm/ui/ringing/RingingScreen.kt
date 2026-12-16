@@ -92,6 +92,7 @@ fun RingingScreen(
         mutableIntStateOf(local.minute)
     }
     var starting by remember { mutableStateOf(false) }
+    var showEmergencySheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(session.alarmId) {
         if (session.alarmId > 0L) {
@@ -205,5 +206,12 @@ fun RingingScreen(
             color = colors.textMuted,
             textAlign = TextAlign.Center,
         )
+
+        EmergencyTextButton(onClick = { showEmergencySheet = true })
     }
+
+    EmergencyExitBottomSheet(
+        visible = showEmergencySheet,
+        onDismiss = { showEmergencySheet = false },
+    )
 }

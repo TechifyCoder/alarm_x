@@ -42,6 +42,7 @@ class RiseupAccessibilityService : AccessibilityService() {
     private var lastPackageRefreshMs: Long = 0L
     private var lostLogged: Boolean = false
     private var cachedSettingsPackages: Set<String> = ShieldEnvironment.DEFAULT_SETTINGS_PACKAGES
+    private var cachedDialerPackages: Set<String> = emptySet()
     private var cachedImePackages: Set<String> = emptySet()
 
     override fun onServiceConnected() {
@@ -295,6 +296,7 @@ class RiseupAccessibilityService : AccessibilityService() {
             defaultDialerPackage = defaultDialer,
             settingsPackages = cachedSettingsPackages,
             keyguardLocked = keyguardManager?.isKeyguardLocked == true,
+            dialerPackages = cachedDialerPackages,
         )
     }
 
@@ -326,6 +328,20 @@ class RiseupAccessibilityService : AccessibilityService() {
             }
         }
         cachedSettingsPackages = resolved
+
+        val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:112"))
+        val dialMatches = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentActivities(dialIntent, PackageManager.ResolveInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.queryIntentActivities(dialIntent, 0)
+            }
+        }.getOrDefault(emptyList())
+        cachedDialerPackages = dialMatches
+            .mapNotNull { info -> info.activityInfo?.packageName }
+            .toSet()
+
         lastPackageRefreshMs = System.currentTimeMillis()
     }
 

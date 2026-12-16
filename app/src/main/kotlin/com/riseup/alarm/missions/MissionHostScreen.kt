@@ -20,6 +20,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +34,8 @@ import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.engine.missionCounterIndices
 import com.riseup.alarm.session.AlarmSession
+import com.riseup.alarm.ui.ringing.EmergencyExitBottomSheet
+import com.riseup.alarm.ui.ringing.EmergencyTextButton
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
 
@@ -51,6 +56,7 @@ fun MissionHostScreen(
 
     val colors = RiseupThemeTokens.colors
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var showEmergencySheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(session.alarmId, session.ringReason, session.missionIndex, session.missionProgressJson) {
         viewModel.bindSession(session)
@@ -108,5 +114,12 @@ fun MissionHostScreen(
                 )
             }
         }
+
+        EmergencyTextButton(onClick = { showEmergencySheet = true })
     }
+
+    EmergencyExitBottomSheet(
+        visible = showEmergencySheet,
+        onDismiss = { showEmergencySheet = false },
+    )
 }
