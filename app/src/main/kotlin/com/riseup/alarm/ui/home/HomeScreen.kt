@@ -1,7 +1,9 @@
 package com.riseup.alarm.ui.home
 
 import android.text.format.DateFormat
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +27,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -34,8 +37,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,8 +58,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.data.Alarm
+import com.riseup.alarm.diag.AppLog
+import com.riseup.alarm.reliability.ReliabilityLabel
+import com.riseup.alarm.reliability.ReliabilityPrefs
+import com.riseup.alarm.reliability.ReliabilitySnapshot
+import com.riseup.alarm.reliability.formatLocalDateYyyyMmDd
+import com.riseup.alarm.reliability.shouldShowReliabilityBanner
 import com.riseup.alarm.ui.icons.PlusOutlineIcon
 import com.riseup.alarm.ui.icons.TrashOutlineIcon
+import com.riseup.alarm.ui.settings.ReliabilityGateDialog
+import com.riseup.alarm.ui.settings.localizedReliabilityLabel
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
 import kotlinx.coroutines.Job
@@ -65,6 +81,7 @@ fun HomeScreen(
     onAddAlarm: () -> Unit,
     onEditAlarm: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenReliability: () -> Unit = {},
     viewModel: HomeViewModel = viewModel(
         factory = HomeViewModel.factory(
             repository = AppContainer.alarmRepository,
@@ -73,15 +90,28 @@ fun HomeScreen(
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val reliabilityPrefs by AppContainer.reliabilityStore.prefs.collectAsStateWithLifecycle(
+        initialValue = ReliabilityPrefs(),
+    )
     val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val deletedMessage = stringResource(R.string.alarm_deleted)
     val undoLabel = stringResource(R.string.action_undo)
+
+    var reliabilityNonce by remember { mutableIntStateOf(0) }
+    var reliabilitySnapshot by remember { mutableStateOf<ReliabilitySnapshot?>(null) }
+    var pendingEnableAlarmId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(reliabilityNonce, reliabilityPrefs.autostartConfirmed) {
+        reliabilitySnapshot = AppContainer.reliabilityChecker.check()
+    }
 
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> viewModel.setStarted(true)
+                Lifecycle.Event.ON_RESUME -> reliabilityNonce += 1
                 Lifecycle.Event.ON_STOP -> viewModel.setStarted(false)
                 else -> Unit
             }
@@ -93,6 +123,38 @@ fun HomeScreen(
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
+
+    val todayDate = formatLocalDateYyyyMmDd()
+    val bannerLabel = reliabilitySnapshot?.let { snap ->
+        if (shouldShowReliabilityBanner(
+                score = snap.score,
+                hasCriticalMissing = snap.hasCriticalMissing,
+                dismissedLocalDate = reliabilityPrefs.bannerDismissedLocalDate,
+                todayLocalDate = todayDate,
+            )
+        ) {
+            snap.score.label
+        } else {
+            null
+        }
+    }
+
+    ReliabilityGateDialog(
+        visible = pendingEnableAlarmId != null,
+        onFixNow = {
+            pendingEnableAlarmId = null
+            onOpenReliability()
+        },
+        onSaveAnyway = {
+            val targetId = pendingEnableAlarmId
+            pendingEnableAlarmId = null
+            AppLog.log("E", "ReliabilityGate", "E_GATE_OVERRIDE")
+            if (targetId != null) {
+                viewModel.toggleAlarm(targetId, true)
+            }
+        },
+        onDismiss = { pendingEnableAlarmId = null },
+    )
 
     LaunchedEffect(viewModel, deletedMessage, undoLabel) {
         var activeSnackbarJob: Job? = null
@@ -124,9 +186,22 @@ fun HomeScreen(
     HomeScreenContent(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
+        bannerLabel = bannerLabel,
+        onBannerClick = onOpenReliability,
+        onDismissBanner = {
+            scope.launch {
+                AppContainer.reliabilityStore.dismissBannerForDate(formatLocalDateYyyyMmDd())
+            }
+        },
         onAddAlarm = onAddAlarm,
         onEditAlarm = onEditAlarm,
-        onToggleAlarm = viewModel::toggleAlarm,
+        onToggleAlarm = { alarmId, enabled ->
+            if (enabled && !AppContainer.reliabilityGate.canSave()) {
+                pendingEnableAlarmId = alarmId
+            } else {
+                viewModel.toggleAlarm(alarmId, enabled)
+            }
+        },
         onDeleteAlarm = viewModel::deleteAlarm,
         onDuplicateAlarm = viewModel::duplicateAlarm,
         onRetry = viewModel::retry,
@@ -145,6 +220,9 @@ internal fun HomeScreenContent(
     onDuplicateAlarm: (Alarm) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    bannerLabel: ReliabilityLabel? = null,
+    onBannerClick: () -> Unit = {},
+    onDismissBanner: () -> Unit = {},
 ) {
     val colors = RiseupThemeTokens.colors
     val context = LocalContext.current
@@ -238,6 +316,13 @@ internal fun HomeScreenContent(
                         style = MaterialTheme.typography.titleLarge,
                         color = colors.textPrimary,
                     )
+                    if (bannerLabel != null) {
+                        HomeReliabilityBanner(
+                            label = bannerLabel,
+                            onTap = onBannerClick,
+                            onDismiss = onDismissBanner,
+                        )
+                    }
                     EmptyAlarmsCard(onAddAlarm = onAddAlarm)
                 }
             }
@@ -277,6 +362,15 @@ internal fun HomeScreenContent(
                             style = MaterialTheme.typography.titleLarge,
                             color = colors.textPrimary,
                         )
+                    }
+                    if (bannerLabel != null) {
+                        item(key = "home_reliability_banner", contentType = "banner") {
+                            HomeReliabilityBanner(
+                                label = bannerLabel,
+                                onTap = onBannerClick,
+                                onDismiss = onDismissBanner,
+                            )
+                        }
                     }
                     item(key = "home_hero", contentType = "hero") {
                         HeroNextAlarmCard(
@@ -361,4 +455,49 @@ private fun SwipeableAlarmItem(
             )
         },
     )
+}
+
+@Composable
+private fun HomeReliabilityBanner(
+    label: ReliabilityLabel,
+    onTap: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = RiseupThemeTokens.colors
+    val labelText = localizedReliabilityLabel(label)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClick = onTap),
+        color = colors.surfaceHigh,
+        shape = MaterialTheme.shapes.small,
+        border = BorderStroke(width = 1.dp, color = colors.danger),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .padding(horizontal = RiseupSpacing.Space16, vertical = RiseupSpacing.Space8),
+            horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.reliability_home_banner, labelText),
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.action_dismiss),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.textPrimary,
+                )
+            }
+        }
+    }
 }

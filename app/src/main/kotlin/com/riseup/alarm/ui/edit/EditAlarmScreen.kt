@@ -53,7 +53,10 @@ import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.data.AlarmValidationError
 import com.riseup.alarm.data.MissionConfig
+import com.riseup.alarm.data.validateAlarm
+import com.riseup.alarm.diag.AppLog
 import com.riseup.alarm.ui.icons.ArrowBackOutlineIcon
+import com.riseup.alarm.ui.settings.ReliabilityGateDialog
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
 
@@ -63,6 +66,7 @@ fun EditAlarmScreen(
     alarmId: Long?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenReliability: () -> Unit = {},
     viewModel: EditAlarmViewModel = viewModel(
         factory = EditAlarmViewModel.factory(
             alarmId = alarmId,
@@ -80,11 +84,24 @@ fun EditAlarmScreen(
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
     var showMissionSheet by rememberSaveable { mutableStateOf(false) }
     var useKeypadInput by rememberSaveable { mutableStateOf(false) }
+    var showReliabilityGateDialog by rememberSaveable { mutableStateOf(false) }
+
+    val attemptSave = {
+        val draftSnapshot = uiState.draft
+        val validationError = draftSnapshot?.let { validateAlarm(it.toAlarm(createdAtFallback = 0L)) }
+        if (validationError != null) {
+            viewModel.save()
+        } else if (!AppContainer.reliabilityGate.canSave()) {
+            showReliabilityGateDialog = true
+        } else {
+            viewModel.save()
+        }
+    }
 
     val hasRunningMission = uiState.draft?.missions?.any { it is MissionConfig.Running } == true
     val runningSaveGate = rememberRunningPermissionSaveState(
         hasRunningMission = hasRunningMission,
-        onProceedSave = viewModel::save,
+        onProceedSave = attemptSave,
     )
 
     LaunchedEffect(hasRunningMission) {
@@ -350,6 +367,21 @@ fun EditAlarmScreen(
             },
         )
     }
+
+    ReliabilityGateDialog(
+        visible = showReliabilityGateDialog,
+        onFixNow = {
+            showReliabilityGateDialog = false
+            onOpenReliability()
+        },
+        onSaveAnyway = {
+            showReliabilityGateDialog = false
+            AppLog.log("E", "ReliabilityGate", "E_GATE_OVERRIDE")
+            AppContainer.reliabilityGate.bypassOnce()
+            viewModel.save()
+        },
+        onDismiss = { showReliabilityGateDialog = false },
+    )
 
     if (showDiscardDialog) {
         AlertDialog(

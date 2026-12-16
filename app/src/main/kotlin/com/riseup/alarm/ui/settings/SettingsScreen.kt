@@ -58,6 +58,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     onOpenDiagnostics: () -> Unit = {},
     onOpenSensorLab: () -> Unit = {},
+    onOpenReliability: () -> Unit = {},
 ) {
     val colors = RiseupThemeTokens.colors
     val context = LocalContext.current
@@ -166,6 +167,31 @@ fun SettingsScreen(
                         inactiveTrackColor = colors.outline,
                     ),
                 )
+            }
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = colors.surface,
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(width = 1.dp, color = colors.outline),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .clickable(onClick = onOpenReliability)
+                    .padding(RiseupSpacing.Space16),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.title_reliability),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.textPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                ChevronRightOutlineIcon(tint = colors.textMuted)
             }
         }
         if (developerUnlocked) {

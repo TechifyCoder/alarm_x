@@ -11,10 +11,14 @@ import com.riseup.alarm.diag.DevConfigStore
 import com.riseup.alarm.diag.riseupDevConfigDataStore
 import com.riseup.alarm.engine.AlarmMetaStore
 import com.riseup.alarm.engine.AlarmSchedulerPort
-import com.riseup.alarm.engine.AlwaysAllowReliabilityGate
 import com.riseup.alarm.engine.RealAlarmScheduler
+import com.riseup.alarm.engine.RealReliabilityGate
 import com.riseup.alarm.engine.ReliabilityGate
 import com.riseup.alarm.engine.riseupAlarmMetaDataStore
+import com.riseup.alarm.reliability.AndroidReliabilitySignalReader
+import com.riseup.alarm.reliability.ReliabilityChecker
+import com.riseup.alarm.reliability.ReliabilityStore
+import com.riseup.alarm.reliability.riseupReliabilityDataStore
 import com.riseup.alarm.session.SessionRepository
 import com.riseup.alarm.session.riseupSessionDataStore
 
@@ -46,6 +50,12 @@ object AppContainer {
     lateinit var devConfigStore: DevConfigStore
         private set
 
+    lateinit var reliabilityStore: ReliabilityStore
+        private set
+
+    lateinit var reliabilityChecker: ReliabilityChecker
+        private set
+
     fun init(context: Context) {
         if (::db.isInitialized) return
         val appContext = context.applicationContext
@@ -62,12 +72,18 @@ object AppContainer {
         sessionRepository = SessionRepository(appContext.riseupSessionDataStore)
         alarmMetaStore = AlarmMetaStore(appContext.riseupAlarmMetaDataStore)
         devConfigStore = DevConfigStore(appContext.riseupDevConfigDataStore)
+        reliabilityStore = ReliabilityStore(appContext.riseupReliabilityDataStore)
+        reliabilityChecker = ReliabilityChecker(
+            signalReader = AndroidReliabilitySignalReader(appContext),
+            reliabilityStore = reliabilityStore,
+            alarmRepository = alarmRepository,
+        )
         val realScheduler = RealAlarmScheduler(
             context = appContext,
             repository = alarmRepository,
         )
         realAlarmScheduler = realScheduler
         scheduler = realScheduler
-        reliabilityGate = AlwaysAllowReliabilityGate()
+        reliabilityGate = RealReliabilityGate(reliabilityChecker)
     }
 }

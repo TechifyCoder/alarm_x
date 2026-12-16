@@ -45,8 +45,9 @@ import com.riseup.alarm.ui.home.rememberAddAlarmWithNotificationFlow
 import com.riseup.alarm.ui.icons.AlarmOutlineIcon
 import com.riseup.alarm.ui.icons.SettingsOutlineIcon
 import com.riseup.alarm.ui.ringing.RingingScreen
-import com.riseup.alarm.ui.screens.PlaceholderScreen
+import com.riseup.alarm.ui.screens.OnboardingScreen
 import com.riseup.alarm.ui.settings.DiagnosticsScreen
+import com.riseup.alarm.ui.settings.ReliabilityScreen
 import com.riseup.alarm.ui.settings.SensorLabScreen
 import com.riseup.alarm.ui.settings.SettingsScreen
 import com.riseup.alarm.ui.theme.RiseupSpacing
@@ -145,12 +146,19 @@ fun RiseupNavigation(
                 .padding(innerPadding),
             entryProvider = entryProvider {
                 entry<OnboardingRoute> {
-                    PlaceholderScreen(title = stringResource(R.string.onboarding_title))
+                    OnboardingScreen(
+                        onFinished = {
+                            backStack.clear()
+                            backStack.add(HomeRoute)
+                            backStack.add(ReliabilityRoute)
+                        },
+                    )
                 }
                 entry<HomeRoute> {
                     HomeScreen(
                         onAddAlarm = addAlarmWithPermission,
                         onEditAlarm = { id -> backStack.add(EditRoute(alarmId = id.toString())) },
+                        onOpenReliability = { backStack.add(ReliabilityRoute) },
                     )
                 }
                 entry<EditRoute> { key ->
@@ -161,12 +169,23 @@ fun RiseupNavigation(
                                 backStack.removeLastOrNull()
                             }
                         },
+                        onOpenReliability = { backStack.add(ReliabilityRoute) },
                     )
                 }
                 entry<SettingsRoute> {
                     SettingsScreen(
                         onOpenDiagnostics = { backStack.add(DiagnosticsRoute) },
                         onOpenSensorLab = { backStack.add(SensorLabRoute) },
+                        onOpenReliability = { backStack.add(ReliabilityRoute) },
+                    )
+                }
+                entry<ReliabilityRoute> {
+                    ReliabilityScreen(
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeLastOrNull()
+                            }
+                        },
                     )
                 }
                 entry<DiagnosticsRoute> {

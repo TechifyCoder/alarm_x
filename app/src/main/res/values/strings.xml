@@ -240,4 +240,30 @@
     <string name="straight_compass_calibrate">Wave your phone in a figure 8.</string>
     <string name="straight_steps_count">Steps: %1$d</string>
     <string name="straight_heading_degrees">Heading: %1$d deg</string>
+
+    <string name="title_reliability">Reliability</string>
+    <string name="reliability_checking">Checking reliability.</string>
+    <string name="reliability_label_fragile">Fragile</string>
+    <string name="reliability_label_ok">OK</string>
+    <string name="reliability_label_rock_solid">Rock solid</string>
+    <string name="reliability_chip_ok">OK</string>
+    <string name="reliability_chip_needs_fix">Needs fix</string>
+    <string name="reliability_chip_manual">Manual</string>
+    <string name="reliability_action_fix">Fix</string>
+    <string name="reliability_action_did_this">I did this</string>
+    <string name="reliability_item_notifications">Notifications</string>
+    <string name="reliability_item_exact_alarm">Exact alarms</string>
+    <string name="reliability_item_full_screen">Full-screen alarms</string>
+    <string name="reliability_item_battery">Battery optimization</string>
+    <string name="reliability_item_autostart">Autostart</string>
+    <string name="reliability_item_activity">Physical activity</string>
+    <string name="reliability_oem_title">Keep Riseup alive on %1$s</string>
+    <string name="reliability_oem_note">Menu names can differ. Use the search box in Settings if you cannot find an item.</string>
+    <string name="reliability_action_open_autostart">Open autostart settings</string>
+    <string name="reliability_gate_title">Fix reliability first</string>
+    <string name="reliability_gate_body">Riseup may not ring on time until these are fixed.</string>
+    <string name="reliability_gate_fix_now">Fix now</string>
+    <string name="reliability_gate_save_anyway">Save anyway</string>
+    <string name="reliability_home_banner">Alarm reliability: %1$s. Tap to fix.</string>
+    <string name="action_dismiss">Dismiss</string>
 </resources>
