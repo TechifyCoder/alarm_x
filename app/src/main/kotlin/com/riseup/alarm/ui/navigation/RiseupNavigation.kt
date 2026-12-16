@@ -18,6 +18,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,15 +26,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.ui.edit.EditAlarmScreen
+import com.riseup.alarm.ui.home.ExactAlarmDeniedDialog
 import com.riseup.alarm.ui.home.HomeScreen
+import com.riseup.alarm.ui.home.rememberAddAlarmWithNotificationFlow
 import com.riseup.alarm.ui.icons.AlarmOutlineIcon
 import com.riseup.alarm.ui.icons.SettingsOutlineIcon
 import com.riseup.alarm.ui.screens.PlaceholderScreen
@@ -50,6 +55,15 @@ fun RiseupNavigation(
     val backStack = rememberNavBackStack(startRoute)
     val currentRoute = backStack.lastOrNull()
     val showBottomBar = currentRoute == HomeRoute || currentRoute == SettingsRoute
+    val exactAlarmDenied by AppContainer.realAlarmScheduler.exactAlarmDenied.collectAsStateWithLifecycle()
+    val addAlarmWithPermission = rememberAddAlarmWithNotificationFlow(
+        onProceed = { backStack.add(EditRoute(alarmId = null)) },
+    )
+
+    ExactAlarmDeniedDialog(
+        visible = exactAlarmDenied,
+        onDismiss = { AppContainer.realAlarmScheduler.dismissExactAlarmDenied() },
+    )
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -100,7 +114,7 @@ fun RiseupNavigation(
                 }
                 entry<HomeRoute> {
                     HomeScreen(
-                        onAddAlarm = { backStack.add(EditRoute(alarmId = null)) },
+                        onAddAlarm = addAlarmWithPermission,
                         onEditAlarm = { id -> backStack.add(EditRoute(alarmId = id.toString())) },
                     )
                 }

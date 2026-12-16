@@ -27,6 +27,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import android.widget.Toast
+import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.ui.icons.ChevronRightOutlineIcon
 import com.riseup.alarm.ui.theme.RiseupSpacing
@@ -115,6 +117,7 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.titleLarge,
                         color = colors.textPrimary,
                     )
+                    val testScheduledMessage = stringResource(R.string.developer_test_alarm_scheduled)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -127,6 +130,26 @@ fun SettingsScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.title_diagnostics),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textPrimary,
+                        )
+                        ChevronRightOutlineIcon(tint = colors.textMuted)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable {
+                                AppContainer.realAlarmScheduler.scheduleTestAlarmIn10Seconds()
+                                Toast.makeText(context, testScheduledMessage, Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(vertical = RiseupSpacing.Space8),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.developer_fire_test_alarm),
                             style = MaterialTheme.typography.bodyLarge,
                             color = colors.textPrimary,
                         )

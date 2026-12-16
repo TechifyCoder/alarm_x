@@ -111,4 +111,18 @@
     <string name="action_clear_log">Clear log</string>
     <string name="diagnostics_empty">No log entries yet.</string>
     <string name="diagnostics_copied">Copied.</string>
+
+    <string name="notification_channel_alarm_ringing">Alarm ringing</string>
+    <string name="notification_alarm_text">Riseup alarm</string>
+    <string name="exact_alarm_dialog_title">Exact alarms are off</string>
+    <string name="exact_alarm_dialog_body">Riseup needs exact alarm access to ring on time.</string>
+    <string name="action_open_settings">Open settings</string>
+    <string name="action_not_now">Not now</string>
+    <string name="action_continue">Continue</string>
+    <string name="notification_rationale_title">Allow notifications</string>
+    <string name="notification_rationale_body">Riseup shows the alarm on your lock screen.</string>
+    <string name="notification_denied_title">Notifications are off</string>
+    <string name="notification_denied_body">Turn on notifications in settings to see your alarm on the lock screen.</string>
+    <string name="developer_fire_test_alarm">Fire test alarm in 10 s</string>
+    <string name="developer_test_alarm_scheduled">Test alarm scheduled for 10 s from now.</string>
 </resources>
