@@ -1,6 +1,8 @@
 package com.riseup.alarm
 
 import android.content.Context
+import android.media.AudioManager
+import android.os.PowerManager
 import androidx.room.Room
 import com.riseup.alarm.data.AlarmRepository
 import com.riseup.alarm.data.RiseupDatabase
@@ -12,8 +14,10 @@ import com.riseup.alarm.diag.riseupDevConfigDataStore
 import com.riseup.alarm.engine.AlarmMetaStore
 import com.riseup.alarm.engine.AlarmRingingService
 import com.riseup.alarm.engine.AlarmSchedulerPort
+import com.riseup.alarm.engine.AndroidInactivityAlarmPort
 import com.riseup.alarm.engine.AndroidMonitorAlarmPort
 import com.riseup.alarm.engine.AndroidPrepAlarmPort
+import com.riseup.alarm.engine.InactivityAlarmPort
 import com.riseup.alarm.engine.MonitorAlarmPort
 import com.riseup.alarm.engine.MonitorCoordinator
 import com.riseup.alarm.engine.MonitorService
@@ -25,8 +29,14 @@ import com.riseup.alarm.engine.RealReliabilityGate
 import com.riseup.alarm.engine.RecoveryCoordinator
 import com.riseup.alarm.engine.ReliabilityGate
 import com.riseup.alarm.engine.SoftChimePlayer
-import com.riseup.alarm.engine.resolveMonitorDurationMinutes
+import com.riseup.alarm.engine.WakeupCheckCoordinator
+import com.riseup.alarm.engine.WakeupCheckNotificationHelper
+import com.riseup.alarm.engine.resolveEffectiveMonitorMinutes
 import com.riseup.alarm.engine.riseupMonitorDataStore
+import com.riseup.alarm.shield.AccessibilityInspector
+import com.riseup.alarm.shield.InteractionClock
+import com.riseup.alarm.shield.RiseupAccessibilityService
+import com.riseup.alarm.shield.isAudioCallModeActive
 import com.riseup.alarm.shield.ShieldCoordinator
 import com.riseup.alarm.engine.riseupAlarmMetaDataStore
 import com.riseup.alarm.reliability.AndroidReliabilitySignalReader
@@ -88,6 +98,10 @@ object AppContainer {
         private set
     lateinit var monitorCoordinator: MonitorCoordinator
         private set
+    lateinit var inactivityAlarmPort: InactivityAlarmPort
+        private set
+    lateinit var wakeupCheckCoordinator: WakeupCheckCoordinator
+        private set
     lateinit var shieldCoordinator: ShieldCoordinator
         private set
 
@@ -139,6 +153,53 @@ object AppContainer {
         val androidPrepPort = AndroidPrepAlarmPort(appContext)
         prepAlarmPort = androidPrepPort
         monitorStateStore = MonitorStateStore(appContext.riseupMonitorDataStore)
+        val androidInactivityPort = AndroidInactivityAlarmPort(appContext)
+        inactivityAlarmPort = androidInactivityPort
+        val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        val powerManager = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        wakeupCheckCoordinator = WakeupCheckCoordinator(
+            sessionRepository = sessionRepository,
+            monitorStateStore = monitorStateStore,
+            alarmPort = androidInactivityPort,
+            isAccessibilityShieldEnabled = {
+                AccessibilityInspector.isShieldEnabled(appContext) &&
+                    RiseupAccessibilityService.isServiceConnected
+            },
+            otherAccessibilityServicesProvider = {
+                AccessibilityInspector.inspect(appContext).otherAccessibilityServices
+            },
+            isScreenInteractive = { powerManager?.isInteractive ?: true },
+            isCallActive = { isAudioCallModeActive(audioManager?.mode ?: AudioManager.MODE_NORMAL) },
+            getLastInteractionAt = { InteractionClock.lastInteractionAt },
+            setLastInteractionAt = { ts -> InteractionClock.recordInteraction(ts) },
+            onTriggerRelapse = {
+                monitorCoordinator.onRelapseAlarmFired(
+                    nowMillis = System.currentTimeMillis(),
+                    isScreenInteractive = false,
+                )
+            },
+            onShowOverlay = { check, onTap ->
+                RiseupAccessibilityService.showWakeupCheckOverlay(check, onTap)
+            },
+            onDismissOverlay = {
+                RiseupAccessibilityService.dismissWakeupCheckOverlay()
+            },
+            onPostFallbackNotification = {
+                WakeupCheckNotificationHelper.showFallbackNotification(appContext)
+            },
+            onCancelFallbackNotification = {
+                WakeupCheckNotificationHelper.cancelFallbackNotification(appContext)
+            },
+            screenSizeDpProvider = {
+                val dm = appContext.resources.displayMetrics
+                val d = dm.density.coerceAtLeast(1f)
+                (dm.widthPixels / d) to (dm.heightPixels / d)
+            },
+        ).also { coord ->
+            coord.overlayTapListener = { tapped ->
+                appScope.launch { coord.onAnswerTapped(tapped) }
+            }
+        }
         val androidMonitorPort = AndroidMonitorAlarmPort(appContext)
         monitorAlarmPort = androidMonitorPort
         monitorCoordinator = MonitorCoordinator(
@@ -147,6 +208,12 @@ object AppContainer {
             monitorAlarmPort = androidMonitorPort,
             startMonitorService = { MonitorService.start(appContext) },
             startRingingService = { alarmId -> AlarmRingingService.start(appContext, alarmId) },
+            onMonitorEnteredHook = { now, alarmId ->
+                wakeupCheckCoordinator.onMonitorStarted(now, alarmId)
+            },
+            onRelapseOrEndHook = {
+                wakeupCheckCoordinator.onRelapseOrMonitorEnd()
+            },
         )
         prepTransitionCoordinator = PrepTransitionCoordinator(
             alarmRepository = alarmRepository,
@@ -157,7 +224,8 @@ object AppContainer {
                 SoftChimePlayer.wakeScreenBriefly(appContext)
             },
             monitorDurationMinutesProvider = {
-                resolveMonitorDurationMinutes(monitorStateStore.current().monitorOverrideMin)
+                val prefs = monitorStateStore.current()
+                resolveEffectiveMonitorMinutes(prefs.monitorOverrideMin, prefs.studySessionLengthMin)
             },
             onMonitorStarted = { startedAt, endsAt, alarmId ->
                 monitorCoordinator.onMonitorStarted(startedAt, endsAt, alarmId)

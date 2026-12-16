@@ -322,8 +322,14 @@
     <string name="monitor_chip_awake">Awake</string>
     <string name="monitor_chip_reduced_protection">Reduced protection</string>
     <string name="monitor_screen_off_limit">Screen-off limit: %1$d min</string>
-    <string name="settings_screen_off_limit_label">Screen-off limit (minutes)</string>
+    <string name="settings_screen_off_limit_label">Screen-off limit (min)</string>
     <string name="developer_monitor_override_label">Monitor length override (minutes)</string>
     <string name="developer_monitor_override_default">Default (%1$d min)</string>
     <string name="developer_monitor_override_minutes">%1$d min</string>
+    <string name="wakeup_check_prompt">Tap %1$d</string>
+    <string name="wakeup_check_notification_title">Are you awake? Tap to answer</string>
+    <string name="wakeup_check_notification_channel">Awake check</string>
+    <string name="settings_inactivity_check_label">Inactivity check (min)</string>
+    <string name="settings_study_session_length_label">Study session length (min)</string>
+    <string name="settings_minutes_value">%1$d min</string>
 </resources>

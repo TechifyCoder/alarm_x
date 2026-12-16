@@ -69,6 +69,14 @@
             android:exported="false" />
 
         <receiver
+            android:name=".engine.InactivityCheckReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".engine.WakeupCheckTimeoutReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".engine.RescheduleReceiver"
             android:exported="false">
             <intent-filter>

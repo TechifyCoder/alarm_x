@@ -42,6 +42,7 @@ import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.engine.MonitorPrefs
 import com.riseup.alarm.engine.formatMonitorDurationHhMmSs
+import com.riseup.alarm.engine.resolveEffectiveMonitorMinutes
 import com.riseup.alarm.session.AlarmSession
 import com.riseup.alarm.session.EndReason
 import com.riseup.alarm.session.SessionEvent
@@ -147,9 +148,10 @@ fun MonitorStatusScreen(
             val totalDurationMs = when {
                 monitorPrefs.monitorStartedAtMillis > 0L && endsAt > monitorPrefs.monitorStartedAtMillis ->
                     endsAt - monitorPrefs.monitorStartedAtMillis
-                monitorPrefs.monitorOverrideMin > 0 ->
-                    monitorPrefs.monitorOverrideMin * 60_000L
-                else -> AppConfig.MONITOR_DEFAULT_MINUTES * 60_000L
+                else -> resolveEffectiveMonitorMinutes(
+                    monitorPrefs.monitorOverrideMin,
+                    monitorPrefs.studySessionLengthMin,
+                ) * 60_000L
             }
             val remainingMs = (endsAt - nowMillis).coerceAtLeast(0L)
 

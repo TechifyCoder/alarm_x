@@ -187,52 +187,62 @@ class MonitorCoordinator(
     private val startRingingService: (Long) -> Unit,
     private val clockMillis: () -> Long = System::currentTimeMillis,
     private val logInfo: (String) -> Unit = { msg -> AppLog.log("I", MONITOR_TAG, msg) },
+    private val onMonitorEnteredHook: suspend (nowMillis: Long, alarmId: Long) -> Unit = { _, _ -> },
+    private val onRelapseOrEndHook: suspend () -> Unit = {},
 ) {
     private val mutex = Mutex()
 
-    suspend fun onMonitorStarted(startedAt: Long, endsAt: Long, alarmId: Long) = mutex.withLock {
-        monitorStateStore.saveMonitorWindow(startedAtMillis = startedAt, endsAtMillis = endsAt)
-        monitorStateStore.setOffSinceMillis(0L)
-        monitorAlarmPort.cancelRelapse()
-        monitorAlarmPort.scheduleMonitorEnd(endsAt, alarmId)
-        startMonitorService()
-        logInfo("monitor started endsAt=$endsAt alarmId=$alarmId")
+    suspend fun onMonitorStarted(startedAt: Long, endsAt: Long, alarmId: Long) {
+        mutex.withLock {
+            monitorStateStore.saveMonitorWindow(startedAtMillis = startedAt, endsAtMillis = endsAt)
+            monitorStateStore.setOffSinceMillis(0L)
+            monitorAlarmPort.cancelRelapse()
+            monitorAlarmPort.scheduleMonitorEnd(endsAt, alarmId)
+            startMonitorService()
+            logInfo("monitor started endsAt=$endsAt alarmId=$alarmId")
+        }
+        onMonitorEnteredHook(startedAt, alarmId)
     }
 
-    suspend fun onServiceStartEvaluate(isScreenInteractive: Boolean): Boolean = mutex.withLock {
-        val session = sessionRepository.refresh()
-        if (shouldIgnoreMonitorEvent(session.state)) {
-            monitorAlarmPort.cancelRelapse()
-            monitorAlarmPort.cancelMonitorEnd()
-            return@withLock false
-        }
-        val now = clockMillis()
-        if (session.monitorEndsAt > 0L) {
-            monitorStateStore.saveMonitorEndsAt(session.monitorEndsAt)
-            if (now >= session.monitorEndsAt) {
-                completeMonitorUnlocked(session)
+    suspend fun onServiceStartEvaluate(isScreenInteractive: Boolean): Boolean {
+        var notifyEnded = false
+        val result = mutex.withLock {
+            val session = sessionRepository.refresh()
+            if (shouldIgnoreMonitorEvent(session.state)) {
+                monitorAlarmPort.cancelRelapse()
+                monitorAlarmPort.cancelMonitorEnd()
                 return@withLock false
             }
-            monitorAlarmPort.scheduleMonitorEnd(session.monitorEndsAt, session.alarmId)
-        }
+            val now = clockMillis()
+            if (session.monitorEndsAt > 0L) {
+                monitorStateStore.saveMonitorEndsAt(session.monitorEndsAt)
+                if (now >= session.monitorEndsAt) {
+                    notifyEnded = completeMonitorUnlocked(session)
+                    return@withLock false
+                }
+                monitorAlarmPort.scheduleMonitorEnd(session.monitorEndsAt, session.alarmId)
+            }
 
-        if (isScreenInteractive) {
-            monitorAlarmPort.cancelRelapse()
-            monitorStateStore.setOffSinceMillis(0L)
-        } else {
-            val prefs = monitorStateStore.current()
-            val offSince = if (prefs.offSinceMillis > 0L) prefs.offSinceMillis else now
-            if (prefs.offSinceMillis == 0L) {
-                monitorStateStore.setOffSinceMillis(offSince)
+            if (isScreenInteractive) {
+                monitorAlarmPort.cancelRelapse()
+                monitorStateStore.setOffSinceMillis(0L)
+            } else {
+                val prefs = monitorStateStore.current()
+                val offSince = if (prefs.offSinceMillis > 0L) prefs.offSinceMillis else now
+                if (prefs.offSinceMillis == 0L) {
+                    monitorStateStore.setOffSinceMillis(offSince)
+                }
+                val triggerAt = computeRelapseTriggerAt(offSince, prefs.screenOffLimitMin)
+                if (now >= triggerAt) {
+                    notifyEnded = triggerRelapseUnlocked(session, now)
+                    return@withLock false
+                }
+                monitorAlarmPort.scheduleRelapse(triggerAt, session.alarmId)
             }
-            val triggerAt = computeRelapseTriggerAt(offSince, prefs.screenOffLimitMin)
-            if (now >= triggerAt) {
-                triggerRelapseUnlocked(session, now)
-                return@withLock false
-            }
-            monitorAlarmPort.scheduleRelapse(triggerAt, session.alarmId)
+            true
         }
-        true
+        if (notifyEnded) onRelapseOrEndHook()
+        return result
     }
 
     suspend fun onScreenOff(nowMillis: Long = clockMillis()): Boolean = mutex.withLock {
@@ -264,59 +274,76 @@ class MonitorCoordinator(
     suspend fun onRelapseAlarmFired(
         nowMillis: Long = clockMillis(),
         isScreenInteractive: Boolean,
-    ): Boolean = mutex.withLock {
-        val session = sessionRepository.refresh()
-        if (shouldIgnoreMonitorEvent(session.state)) {
-            monitorAlarmPort.cancelRelapse()
-            return@withLock false
+    ): Boolean {
+        val triggered = mutex.withLock {
+            val session = sessionRepository.refresh()
+            if (shouldIgnoreMonitorEvent(session.state)) {
+                monitorAlarmPort.cancelRelapse()
+                return@withLock false
+            }
+            if (isScreenInteractive) {
+                monitorStateStore.setOffSinceMillis(0L)
+                logInfo("relapse ignored because screen is interactive")
+                return@withLock false
+            }
+            triggerRelapseUnlocked(session, nowMillis)
         }
-        if (isScreenInteractive) {
-            monitorStateStore.setOffSinceMillis(0L)
-            logInfo("relapse ignored because screen is interactive")
-            return@withLock false
-        }
-        triggerRelapseUnlocked(session, nowMillis)
+        if (triggered) onRelapseOrEndHook()
+        return triggered
     }
 
-    suspend fun onMonitorEndFired(expectedEndsAt: Long? = null): Boolean = mutex.withLock {
-        val session = sessionRepository.refresh()
-        if (shouldIgnoreMonitorEvent(session.state)) return@withLock false
-        if (expectedEndsAt != null && session.monitorEndsAt > 0L && session.monitorEndsAt != expectedEndsAt) {
-            return@withLock false
+    suspend fun onMonitorEndFired(expectedEndsAt: Long? = null): Boolean {
+        val completed = mutex.withLock {
+            val session = sessionRepository.refresh()
+            if (shouldIgnoreMonitorEvent(session.state)) return@withLock false
+            if (expectedEndsAt != null && session.monitorEndsAt > 0L && session.monitorEndsAt != expectedEndsAt) {
+                return@withLock false
+            }
+            completeMonitorUnlocked(session)
         }
-        completeMonitorUnlocked(session)
+        if (completed) onRelapseOrEndHook()
+        return completed
     }
 
-    suspend fun returnFromRelapseMissionToMonitoring(): Boolean = mutex.withLock {
-        val session = sessionRepository.refresh()
-        if (session.state != SessionState.MISSIONS_DONE || session.ringReason != RingReason.RELAPSE) {
-            return@withLock false
+    suspend fun returnFromRelapseMissionToMonitoring(): Boolean {
+        var enteredPair: Pair<Long, Long>? = null
+        var endedMonitor = false
+        val ok = mutex.withLock {
+            val session = sessionRepository.refresh()
+            if (session.state != SessionState.MISSIONS_DONE || session.ringReason != RingReason.RELAPSE) {
+                return@withLock false
+            }
+            val prefs = monitorStateStore.current()
+            val now = clockMillis()
+            val preservedEndsAt = if (prefs.savedMonitorEndsAtMillis > 0L) {
+                prefs.savedMonitorEndsAtMillis
+            } else {
+                now + resolveMonitorDurationMinutes(prefs.monitorOverrideMin) * 60_000L
+            }
+            logInfo(LOG_RELAPSE_COMPLETED)
+            if (preservedEndsAt <= now) {
+                monitorAlarmPort.cancelRelapse()
+                monitorAlarmPort.cancelMonitorEnd()
+                monitorStateStore.clearActiveMonitorState()
+                logInfo(LOG_MONITOR_DONE)
+                endedMonitor = sessionRepository.apply(SessionEvent.Finish) is SessionReduction.Ok
+                return@withLock endedMonitor
+            }
+            val started = sessionRepository.apply(SessionEvent.StartMonitor(preservedEndsAt))
+            if (started is SessionReduction.Ok) {
+                monitorStateStore.setOffSinceMillis(0L)
+                monitorAlarmPort.cancelRelapse()
+                monitorAlarmPort.scheduleMonitorEnd(preservedEndsAt, session.alarmId)
+                startMonitorService()
+                enteredPair = now to session.alarmId
+                logInfo("relapse resumed monitoring endsAt=$preservedEndsAt")
+                return@withLock true
+            }
+            false
         }
-        val prefs = monitorStateStore.current()
-        val now = clockMillis()
-        val preservedEndsAt = if (prefs.savedMonitorEndsAtMillis > 0L) {
-            prefs.savedMonitorEndsAtMillis
-        } else {
-            now + resolveMonitorDurationMinutes(prefs.monitorOverrideMin) * 60_000L
-        }
-        logInfo(LOG_RELAPSE_COMPLETED)
-        if (preservedEndsAt <= now) {
-            monitorAlarmPort.cancelRelapse()
-            monitorAlarmPort.cancelMonitorEnd()
-            monitorStateStore.clearActiveMonitorState()
-            logInfo(LOG_MONITOR_DONE)
-            return@withLock sessionRepository.apply(SessionEvent.Finish) is SessionReduction.Ok
-        }
-        val started = sessionRepository.apply(SessionEvent.StartMonitor(preservedEndsAt))
-        if (started is SessionReduction.Ok) {
-            monitorStateStore.setOffSinceMillis(0L)
-            monitorAlarmPort.cancelRelapse()
-            monitorAlarmPort.scheduleMonitorEnd(preservedEndsAt, session.alarmId)
-            startMonitorService()
-            logInfo("relapse resumed monitoring endsAt=$preservedEndsAt")
-            return@withLock true
-        }
-        false
+        enteredPair?.let { (now, alarmId) -> onMonitorEnteredHook(now, alarmId) }
+        if (endedMonitor) onRelapseOrEndHook()
+        return ok
     }
 
     suspend fun handleBootInterruptAndRelapse(session: AlarmSession): Boolean = mutex.withLock {
@@ -334,10 +361,14 @@ class MonitorCoordinator(
         false
     }
 
-    suspend fun handleBootMonitorComplete(): Boolean = mutex.withLock {
-        val session = sessionRepository.refresh()
-        if (session.state != SessionState.MONITORING) return@withLock false
-        completeMonitorUnlocked(session)
+    suspend fun handleBootMonitorComplete(): Boolean {
+        val completed = mutex.withLock {
+            val session = sessionRepository.refresh()
+            if (session.state != SessionState.MONITORING) return@withLock false
+            completeMonitorUnlocked(session)
+        }
+        if (completed) onRelapseOrEndHook()
+        return completed
     }
 
     private suspend fun triggerRelapseUnlocked(session: AlarmSession, nowMillis: Long): Boolean {

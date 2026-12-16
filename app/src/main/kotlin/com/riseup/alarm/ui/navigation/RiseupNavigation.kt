@@ -49,6 +49,7 @@ import com.riseup.alarm.ui.ringing.MissionsDoneScreen
 import com.riseup.alarm.ui.ringing.MonitorStatusScreen
 import com.riseup.alarm.ui.ringing.PrepScreen
 import com.riseup.alarm.ui.ringing.RingingScreen
+import com.riseup.alarm.ui.ringing.WakeupCheckScreen
 import com.riseup.alarm.ui.screens.OnboardingScreen
 import com.riseup.alarm.ui.settings.DiagnosticsScreen
 import com.riseup.alarm.ui.settings.ReliabilityScreen
@@ -68,6 +69,7 @@ fun RiseupNavigation(
     val showBottomBar = currentRoute == HomeRoute || currentRoute == SettingsRoute
     val exactAlarmDenied by AppContainer.realAlarmScheduler.exactAlarmDenied.collectAsStateWithLifecycle()
     val session by AppContainer.sessionRepository.session.collectAsStateWithLifecycle()
+    val activeWakeupCheck by AppContainer.wakeupCheckCoordinator.activeCheck.collectAsStateWithLifecycle()
     val addAlarmWithPermission = rememberAddAlarmWithNotificationFlow(
         onProceed = { backStack.add(EditRoute(alarmId = null)) },
     )
@@ -99,7 +101,12 @@ fun RiseupNavigation(
                 }
             }
             SessionState.MONITORING -> {
-                if (backStack.lastOrNull() != MonitorPlaceholderRoute) {
+                if (activeWakeupCheck != null) {
+                    if (backStack.lastOrNull() != WakeupCheckRoute) {
+                        backStack.clear()
+                        backStack.add(WakeupCheckRoute)
+                    }
+                } else if (backStack.lastOrNull() != MonitorPlaceholderRoute) {
                     backStack.clear()
                     backStack.add(MonitorPlaceholderRoute)
                 }
@@ -117,12 +124,25 @@ fun RiseupNavigation(
                             last == MissionPlaceholderRoute ||
                             last == MissionsDoneRoute ||
                             last == PrepRoute ||
-                            last == MonitorPlaceholderRoute
+                            last == MonitorPlaceholderRoute ||
+                            last == WakeupCheckRoute
                         )
                 ) {
                     backStack.clear()
                     backStack.add(HomeRoute)
                 }
+            }
+        }
+    }
+
+    LaunchedEffect(activeWakeupCheck, session.state) {
+        if (session.state == SessionState.MONITORING) {
+            if (activeWakeupCheck != null && backStack.lastOrNull() != WakeupCheckRoute) {
+                backStack.clear()
+                backStack.add(WakeupCheckRoute)
+            } else if (activeWakeupCheck == null && backStack.lastOrNull() == WakeupCheckRoute) {
+                backStack.clear()
+                backStack.add(MonitorPlaceholderRoute)
             }
         }
     }
@@ -174,6 +194,7 @@ fun RiseupNavigation(
                     last != MissionsDoneRoute &&
                     last != PrepRoute &&
                     last != MonitorPlaceholderRoute &&
+                    last != WakeupCheckRoute &&
                     backStack.size > 1
                 ) {
                     backStack.removeLastOrNull()
@@ -290,6 +311,9 @@ fun RiseupNavigation(
                             backStack.add(HomeRoute)
                         },
                     )
+                }
+                entry<WakeupCheckRoute> {
+                    WakeupCheckScreen()
                 }
             },
         )

@@ -19,6 +19,7 @@ object RiseupRoutes {
     const val MISSIONS_DONE = "missions_done"
     const val PREP = "prep"
     const val MONITOR_PLACEHOLDER = "monitor_placeholder"
+    const val WAKEUP_CHECK = "wakeup_check"
 }
 
 @Serializable
@@ -59,6 +60,9 @@ data object PrepRoute : NavKey
 
 @Serializable
 data object MonitorPlaceholderRoute : NavKey
+
+@Serializable
+data object WakeupCheckRoute : NavKey
 
 enum class RiseupTab(
     val route: NavKey,

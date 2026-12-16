@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,9 +49,12 @@ import com.riseup.alarm.diag.AppLog
 import com.riseup.alarm.engine.AlarmAudioPlayer
 import com.riseup.alarm.engine.AlarmWatchdogRunner
 import com.riseup.alarm.engine.AlarmWatchdogScheduler
+import com.riseup.alarm.engine.INACTIVITY_LIMIT_MAX
+import com.riseup.alarm.engine.INACTIVITY_LIMIT_MIN
 import com.riseup.alarm.engine.MonitorPrefs
 import com.riseup.alarm.engine.SCREEN_OFF_LIMIT_MAX
 import com.riseup.alarm.engine.SCREEN_OFF_LIMIT_MIN
+import com.riseup.alarm.engine.STUDY_SESSION_LENGTH_OPTIONS
 import com.riseup.alarm.engine.TEST_ALARM_ID
 import com.riseup.alarm.session.SessionEvent
 import com.riseup.alarm.session.SessionReduction
@@ -67,6 +72,7 @@ import kotlinx.coroutines.withContext
 
 private const val DEVELOPER_TAP_THRESHOLD = 7
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     modifier: Modifier = Modifier,
@@ -357,6 +363,120 @@ fun SettingsScreen(
                         PlusOutlineIcon(
                             tint = if (limit < SCREEN_OFF_LIMIT_MAX) colors.textPrimary else colors.textMuted,
                         )
+                    }
+                }
+            }
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = colors.surface,
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(width = 1.dp, color = colors.outline),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .padding(horizontal = RiseupSpacing.Space16, vertical = RiseupSpacing.Space8),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_inactivity_check_label),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.textPrimary,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = RiseupSpacing.Space12),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space4),
+                ) {
+                    val inactivityLimit = monitorPrefs.inactivityLimitMin
+                    IconButton(
+                        onClick = {
+                            heightScope.launch {
+                                AppContainer.monitorStateStore.setInactivityLimitMin(inactivityLimit - 1)
+                            }
+                        },
+                        enabled = inactivityLimit > INACTIVITY_LIMIT_MIN,
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    ) {
+                        MinusOutlineIcon(
+                            tint = if (inactivityLimit > INACTIVITY_LIMIT_MIN) colors.textPrimary else colors.textMuted,
+                        )
+                    }
+                    Text(
+                        text = inactivityLimit.toString(),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.textPrimary,
+                    )
+                    IconButton(
+                        onClick = {
+                            heightScope.launch {
+                                AppContainer.monitorStateStore.setInactivityLimitMin(inactivityLimit + 1)
+                            }
+                        },
+                        enabled = inactivityLimit < INACTIVITY_LIMIT_MAX,
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    ) {
+                        PlusOutlineIcon(
+                            tint = if (inactivityLimit < INACTIVITY_LIMIT_MAX) colors.textPrimary else colors.textMuted,
+                        )
+                    }
+                }
+            }
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = colors.surface,
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(width = 1.dp, color = colors.outline),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(RiseupSpacing.Space16),
+                verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_study_session_length_label),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.textPrimary,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
+                    verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
+                ) {
+                    STUDY_SESSION_LENGTH_OPTIONS.forEach { optionMin ->
+                        val selected = monitorPrefs.studySessionLengthMin == optionMin
+                        Surface(
+                            modifier = Modifier
+                                .sizeIn(minWidth = 56.dp, minHeight = 48.dp)
+                                .clip(MaterialTheme.shapes.small)
+                                .clickable {
+                                    heightScope.launch {
+                                        AppContainer.monitorStateStore.setStudySessionLengthMin(optionMin)
+                                    }
+                                },
+                            color = if (selected) colors.accent else colors.surfaceHigh,
+                            shape = MaterialTheme.shapes.small,
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (selected) colors.accent else colors.outline,
+                            ),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_minutes_value, optionMin),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) colors.onAccent else colors.textPrimary,
+                                modifier = Modifier.padding(
+                                    horizontal = RiseupSpacing.Space12,
+                                    vertical = RiseupSpacing.Space12,
+                                ),
+                            )
+                        }
                     }
                 }
             }

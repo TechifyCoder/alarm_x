@@ -38,6 +38,7 @@ class RiseupAccessibilityService : AccessibilityService() {
     private var sessionObserverJob: Job? = null
     private var verificationJob: Job? = null
     private var overlayController: ShieldGuardOverlayController? = null
+    private var wakeupCheckOverlay: WakeupCheckOverlayController? = null
     private var lastInterventionAtMs: Long = 0L
     private var lastPackageRefreshMs: Long = 0L
     private var lostLogged: Boolean = false
@@ -119,6 +120,8 @@ class RiseupAccessibilityService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         overlayController?.releaseAll()
+        wakeupCheckOverlay?.dismiss()
+        activeInstance = null
         logIfLostMidSession()
         isServiceConnected = false
         return super.onUnbind(intent)
@@ -127,6 +130,9 @@ class RiseupAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         overlayController?.releaseAll()
         overlayController = null
+        wakeupCheckOverlay?.dismiss()
+        wakeupCheckOverlay = null
+        activeInstance = null
         logIfLostMidSession()
         isServiceConnected = false
         verificationJob?.cancel()
@@ -202,6 +208,11 @@ class RiseupAccessibilityService : AccessibilityService() {
             timer = HandlerOverlayTimer(),
             maxDurationMs = GUARD_OVERLAY_MAX_MS,
         )
+        wakeupCheckOverlay = WakeupCheckOverlayController(
+            context = this,
+            windowManager = windowManager,
+        )
+        activeInstance = this
     }
 
     private fun enforceThreatAction(pkg: String?, threat: ShieldThreatAction) {
@@ -363,5 +374,17 @@ class RiseupAccessibilityService : AccessibilityService() {
         @Volatile
         var isServiceConnected: Boolean = false
             private set
+
+        @Volatile
+        private var activeInstance: RiseupAccessibilityService? = null
+
+        fun showWakeupCheckOverlay(
+            check: com.riseup.alarm.engine.ActiveWakeupCheck,
+            onTapNumber: (Int) -> Unit,
+        ): Boolean = activeInstance?.wakeupCheckOverlay?.showOrUpdate(check, onTapNumber) ?: false
+
+        fun dismissWakeupCheckOverlay() {
+            activeInstance?.wakeupCheckOverlay?.dismiss()
+        }
     }
 }

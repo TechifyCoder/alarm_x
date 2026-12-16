@@ -45,8 +45,14 @@ class MonitorService : Service() {
             val action = intent.action ?: return
             serviceScope.launch(Dispatchers.IO) {
                 when (action) {
-                    Intent.ACTION_SCREEN_OFF -> AppContainer.monitorCoordinator.onScreenOff()
-                    Intent.ACTION_SCREEN_ON -> AppContainer.monitorCoordinator.onScreenOn()
+                    Intent.ACTION_SCREEN_OFF -> {
+                        AppContainer.wakeupCheckCoordinator.onScreenOffDuringMonitor()
+                        AppContainer.monitorCoordinator.onScreenOff()
+                    }
+                    Intent.ACTION_SCREEN_ON -> {
+                        AppContainer.monitorCoordinator.onScreenOn()
+                        AppContainer.wakeupCheckCoordinator.onServiceRestartEvaluate()
+                    }
                 }
             }
         }
@@ -95,6 +101,7 @@ class MonitorService : Service() {
                 serviceScope.launch { stopSafely() }
                 return@launch
             }
+            AppContainer.wakeupCheckCoordinator.onServiceRestartEvaluate()
             val refreshed = AppContainer.sessionRepository.session.value
             updateNotification(formatMonitorMinutesLeft(refreshed.monitorEndsAt - System.currentTimeMillis()))
         }
