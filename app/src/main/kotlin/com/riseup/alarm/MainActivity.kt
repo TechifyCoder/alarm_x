@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -23,6 +24,9 @@ import com.riseup.alarm.ui.theme.RiseupTheme
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+  @Volatile
+  private var ringingOrMissionActive = false
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     AppContainer.init(applicationContext)
@@ -60,6 +64,18 @@ class MainActivity : ComponentActivity() {
     refreshSessionState()
   }
 
+  override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+    if (ringingOrMissionActive) {
+      when (keyCode) {
+        KeyEvent.KEYCODE_VOLUME_UP,
+        KeyEvent.KEYCODE_VOLUME_DOWN,
+        KeyEvent.KEYCODE_VOLUME_MUTE,
+        -> return true
+      }
+    }
+    return super.onKeyDown(keyCode, event)
+  }
+
   private fun refreshSessionState() {
     lifecycleScope.launch {
       val session = AppContainer.sessionRepository.refresh()
@@ -70,6 +86,7 @@ class MainActivity : ComponentActivity() {
   }
 
   private fun updateLockScreenState(active: Boolean) {
+    ringingOrMissionActive = active
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
       setShowWhenLocked(active)
       setTurnScreenOn(active)

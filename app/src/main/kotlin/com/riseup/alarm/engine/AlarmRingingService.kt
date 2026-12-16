@@ -16,13 +16,17 @@ import androidx.core.content.ContextCompat
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.MainActivity
 import com.riseup.alarm.R
+import com.riseup.alarm.data.Alarm
 import com.riseup.alarm.diag.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 const val EXTRA_FROM_ALARM = "from_alarm"
 const val ERROR_FSI_DENIED = "E_FSI_DENIED"
@@ -34,7 +38,9 @@ private const val RINGING_TAG = "AlarmRingingService"
 class AlarmRingingService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var observerJob: Job? = null
+    private var volumeLockJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var audioPlayer: AlarmAudioPlayer? = null
     private var stopRequested = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -42,6 +48,7 @@ class AlarmRingingService : Service() {
     override fun onCreate() {
         super.onCreate()
         AppContainer.init(applicationContext)
+        audioPlayer = AlarmAudioPlayer(applicationContext)
         val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, RINGING_WAKE_LOCK_TAG).apply {
             setReferenceCounted(false)
@@ -80,6 +87,10 @@ class AlarmRingingService : Service() {
                     stopSafely()
                     return@launch
                 }
+                val alarm = resolveAlarmForSession(initial.alarmId)
+                audioPlayer?.start(alarm)
+                startVolumeLockLoop()
+
                 AppContainer.sessionRepository.session.collect { session ->
                     if (!shouldKeepRinging(session.state)) {
                         stopSafely()
@@ -92,8 +103,11 @@ class AlarmRingingService : Service() {
     }
 
     override fun onDestroy() {
+        volumeLockJob?.cancel()
+        volumeLockJob = null
         observerJob?.cancel()
         observerJob = null
+        audioPlayer?.stop()
         serviceScope.cancel()
         releaseWakeLockSafely()
         isRunning = false
@@ -104,8 +118,11 @@ class AlarmRingingService : Service() {
     private fun stopSafely() {
         if (stopRequested) return
         stopRequested = true
+        volumeLockJob?.cancel()
+        volumeLockJob = null
         observerJob?.cancel()
         observerJob = null
+        audioPlayer?.stop()
         releaseWakeLockSafely()
         runCatching {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -113,6 +130,36 @@ class AlarmRingingService : Service() {
         isRunning = false
         stopSelf()
         AppLog.log("I", RINGING_TAG, "ringing service stopped")
+    }
+
+    private suspend fun resolveAlarmForSession(alarmId: Long): Alarm {
+        if (alarmId > 0L) {
+            val loaded = withContext(Dispatchers.IO) {
+                AppContainer.alarmRepository.getById(alarmId)
+            }
+            if (loaded != null) return loaded
+        }
+        return Alarm(
+            id = alarmId,
+            hour = 0,
+            minute = 0,
+            missionsJson = "[]",
+            rampVolume = true,
+            vibrate = true,
+            createdAt = 0L,
+        )
+    }
+
+    private fun startVolumeLockLoop() {
+        if (volumeLockJob != null) return
+        val throttle = VolumeLogThrottle()
+        volumeLockJob = serviceScope.launch(Dispatchers.Default) {
+            while (isActive) {
+                delay(VOLUME_LOCK_INTERVAL_MS)
+                if (!isRunning || stopRequested) break
+                audioPlayer?.enforceMaxAlarmVolume(throttle)
+            }
+        }
     }
 
     private fun releaseWakeLockSafely() {

@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -30,9 +31,19 @@ import androidx.compose.ui.unit.dp
 import android.widget.Toast
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
+import com.riseup.alarm.data.Alarm
+import com.riseup.alarm.diag.AppLog
+import com.riseup.alarm.engine.AlarmAudioPlayer
+import com.riseup.alarm.engine.TEST_ALARM_ID
+import com.riseup.alarm.session.SessionEvent
+import com.riseup.alarm.session.SessionReduction
 import com.riseup.alarm.ui.icons.ChevronRightOutlineIcon
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val DEVELOPER_TAP_THRESHOLD = 7
 
@@ -117,7 +128,11 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.titleLarge,
                         color = colors.textPrimary,
                     )
+                    val scope = rememberCoroutineScope()
+                    var previewRunning by remember { mutableStateOf(false) }
                     val testScheduledMessage = stringResource(R.string.developer_test_alarm_scheduled)
+                    val previewAudioMessage = stringResource(R.string.developer_preview_audio_started)
+                    val forceFinishMessage = stringResource(R.string.developer_force_finish_done)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -150,6 +165,75 @@ fun SettingsScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.developer_fire_test_alarm),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textPrimary,
+                        )
+                        ChevronRightOutlineIcon(tint = colors.textMuted)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable {
+                                if (previewRunning) return@clickable
+                                previewRunning = true
+                                val appCtx = context.applicationContext
+                                Toast.makeText(context, previewAudioMessage, Toast.LENGTH_SHORT).show()
+                                scope.launch {
+                                    val player = AlarmAudioPlayer(appCtx)
+                                    val sample = Alarm(
+                                        id = TEST_ALARM_ID,
+                                        hour = 0,
+                                        minute = 0,
+                                        missionsJson = "[]",
+                                        rampVolume = true,
+                                        vibrate = true,
+                                        createdAt = 0L,
+                                    )
+                                    try {
+                                        withContext(Dispatchers.IO) { player.start(sample) }
+                                        delay(10_000L)
+                                    } finally {
+                                        withContext(Dispatchers.IO) { player.stop() }
+                                        previewRunning = false
+                                    }
+                                }
+                            }
+                            .padding(vertical = RiseupSpacing.Space8),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.developer_play_sound_10s),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textPrimary,
+                        )
+                        ChevronRightOutlineIcon(tint = colors.textMuted)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable {
+                                AppLog.log("E", "Developer", "E_DEV_FORCE_FINISH")
+                                Toast.makeText(context, forceFinishMessage, Toast.LENGTH_SHORT).show()
+                                scope.launch {
+                                    val result = AppContainer.sessionRepository.apply(
+                                        SessionEvent.EmergencyExit(beyondLimit = false),
+                                    )
+                                    if (result is SessionReduction.Rejected) {
+                                        AppContainer.sessionRepository.apply(SessionEvent.Clear)
+                                    }
+                                }
+                            }
+                            .padding(vertical = RiseupSpacing.Space8),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.developer_force_finish_session),
                             style = MaterialTheme.typography.bodyLarge,
                             color = colors.textPrimary,
                         )

@@ -36,6 +36,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
+import com.riseup.alarm.missions.MissionHostScreen
 import com.riseup.alarm.session.SessionState
 import com.riseup.alarm.ui.edit.EditAlarmScreen
 import com.riseup.alarm.ui.home.ExactAlarmDeniedDialog
@@ -43,7 +44,6 @@ import com.riseup.alarm.ui.home.HomeScreen
 import com.riseup.alarm.ui.home.rememberAddAlarmWithNotificationFlow
 import com.riseup.alarm.ui.icons.AlarmOutlineIcon
 import com.riseup.alarm.ui.icons.SettingsOutlineIcon
-import com.riseup.alarm.ui.ringing.MissionPlaceholderScreen
 import com.riseup.alarm.ui.ringing.RingingScreen
 import com.riseup.alarm.ui.screens.PlaceholderScreen
 import com.riseup.alarm.ui.settings.DiagnosticsScreen
@@ -180,7 +180,7 @@ fun RiseupNavigation(
                     RingingScreen(session = session)
                 }
                 entry<MissionPlaceholderRoute> {
-                    MissionPlaceholderScreen()
+                    MissionHostScreen(session = session)
                 }
             },
         )

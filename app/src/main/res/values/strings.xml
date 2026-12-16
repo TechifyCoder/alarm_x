@@ -132,4 +132,14 @@
     <string name="ringing_start_mission">Start mission</string>
     <string name="ringing_locked_caption">Locked until missions are done.</string>
     <string name="mission_placeholder_body">Missions arrive in the next update.</string>
+    <string name="developer_play_sound_10s">Play alarm sound for 10 s</string>
+    <string name="developer_preview_audio_started">Playing alarm sound for 10 s.</string>
+    <string name="developer_force_finish_session">Force finish session</string>
+    <string name="developer_force_finish_done">Session cleared.</string>
+    <string name="maths_answer_placeholder">Answer</string>
+    <string name="maths_wrong_answer">Not correct. Try a new problem.</string>
+    <string name="maths_restarted">Mission restarted.</string>
+    <string name="maths_solved_progress">Solved %1$d of %2$d</string>
+    <string name="keypad_delete">Delete</string>
+    <string name="keypad_submit">Submit</string>
 </resources>
