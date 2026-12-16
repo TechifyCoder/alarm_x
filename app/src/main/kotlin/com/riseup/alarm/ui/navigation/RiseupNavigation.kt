@@ -25,11 +25,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.riseup.alarm.R
+import com.riseup.alarm.ui.edit.EditAlarmScreen
 import com.riseup.alarm.ui.home.HomeScreen
 import com.riseup.alarm.ui.icons.AlarmOutlineIcon
 import com.riseup.alarm.ui.icons.SettingsOutlineIcon
@@ -78,6 +81,10 @@ fun RiseupNavigation(
     ) { innerPadding ->
         NavDisplay(
             backStack = backStack,
+            entryDecorators = listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberViewModelStoreNavEntryDecorator(),
+            ),
             onBack = {
                 if (backStack.size > 1) {
                     backStack.removeLastOrNull()
@@ -97,12 +104,14 @@ fun RiseupNavigation(
                     )
                 }
                 entry<EditRoute> { key ->
-                    val titleRes = if (key.alarmId.isNullOrBlank()) {
-                        R.string.title_new_alarm
-                    } else {
-                        R.string.title_edit_alarm
-                    }
-                    PlaceholderScreen(title = stringResource(titleRes))
+                    EditAlarmScreen(
+                        alarmId = key.alarmId?.toLongOrNull(),
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeLastOrNull()
+                            }
+                        },
+                    )
                 }
                 entry<SettingsRoute> {
                     SettingsScreen()

@@ -176,3 +176,143 @@ fun TrashOutlineIcon(
         )
     }
 }
+
+/** Rounded-outline back arrow icon drawn directly in Compose. */
+@Composable
+fun ArrowBackOutlineIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(IconSize)) {
+        val strokeWidth = IconStrokeWidth.toPx()
+        val w = size.width
+        val h = size.height
+
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.78f, h * 0.50f),
+            end = Offset(w * 0.24f, h * 0.50f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.46f, h * 0.26f),
+            end = Offset(w * 0.22f, h * 0.50f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.46f, h * 0.74f),
+            end = Offset(w * 0.22f, h * 0.50f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/** Rounded-outline upward chevron icon drawn directly in Compose. */
+@Composable
+fun ChevronUpOutlineIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(IconSize)) {
+        val strokeWidth = IconStrokeWidth.toPx()
+        val w = size.width
+        val h = size.height
+
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.26f, h * 0.62f),
+            end = Offset(w * 0.50f, h * 0.36f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.50f, h * 0.36f),
+            end = Offset(w * 0.74f, h * 0.62f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/** Rounded-outline downward chevron icon drawn directly in Compose. */
+@Composable
+fun ChevronDownOutlineIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(IconSize)) {
+        val strokeWidth = IconStrokeWidth.toPx()
+        val w = size.width
+        val h = size.height
+
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.26f, h * 0.38f),
+            end = Offset(w * 0.50f, h * 0.64f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.50f, h * 0.64f),
+            end = Offset(w * 0.74f, h * 0.38f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/** Rounded-outline right chevron icon drawn directly in Compose. */
+@Composable
+fun ChevronRightOutlineIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(IconSize)) {
+        val strokeWidth = IconStrokeWidth.toPx()
+        val w = size.width
+        val h = size.height
+
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.38f, h * 0.26f),
+            end = Offset(w * 0.64f, h * 0.50f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.64f, h * 0.50f),
+            end = Offset(w * 0.38f, h * 0.74f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/** Rounded-outline minus icon drawn directly in Compose. */
+@Composable
+fun MinusOutlineIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(IconSize)) {
+        val strokeWidth = IconStrokeWidth.toPx()
+        val arm = size.minDimension * 0.28f
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        drawLine(
+            color = tint,
+            start = Offset(cx - arm, cy),
+            end = Offset(cx + arm, cy),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+    }
+}

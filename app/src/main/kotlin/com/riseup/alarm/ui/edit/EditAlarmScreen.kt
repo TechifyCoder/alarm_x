@@ -1,0 +1,404 @@
+package com.riseup.alarm.ui.edit
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.text.format.DateFormat
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.riseup.alarm.AppContainer
+import com.riseup.alarm.R
+import com.riseup.alarm.data.AlarmValidationError
+import com.riseup.alarm.ui.icons.ArrowBackOutlineIcon
+import com.riseup.alarm.ui.theme.RiseupSpacing
+import com.riseup.alarm.ui.theme.RiseupThemeTokens
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditAlarmScreen(
+    alarmId: Long?,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: EditAlarmViewModel = viewModel(
+        factory = EditAlarmViewModel.factory(
+            alarmId = alarmId,
+            repository = AppContainer.alarmRepository,
+            scheduler = AppContainer.scheduler,
+            reliabilityGate = AppContainer.reliabilityGate,
+        ),
+    ),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val colors = RiseupThemeTokens.colors
+    val context = LocalContext.current
+    val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
+
+    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
+    var showMissionSheet by rememberSaveable { mutableStateOf(false) }
+    var useKeypadInput by rememberSaveable { mutableStateOf(false) }
+
+    val handleBack = {
+        if (uiState.hasChanges && !uiState.isSaving) {
+            showDiscardDialog = true
+        } else {
+            onBack()
+        }
+    }
+
+    BackHandler(enabled = uiState.hasChanges && !uiState.isSaving) {
+        showDiscardDialog = true
+    }
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                EditAlarmEvent.Saved -> onBack()
+            }
+        }
+    }
+
+    val ringtonePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val data = result.data
+            val pickedUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            }
+            viewModel.setRingtoneUri(pickedUri?.toString())
+        }
+    }
+
+    val titleRes = if (uiState.isNewAlarm) R.string.title_new_alarm else R.string.title_edit_alarm
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = colors.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            Surface(color = colors.background) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = RiseupSpacing.Space12,
+                            vertical = RiseupSpacing.Space8,
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
+                ) {
+                    IconButton(
+                        onClick = handleBack,
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    ) {
+                        ArrowBackOutlineIcon(tint = colors.textPrimary)
+                    }
+                    Text(
+                        text = stringResource(titleRes),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.textPrimary,
+                    )
+                }
+            }
+        },
+        bottomBar = {
+            if (!uiState.isLoading && !uiState.notFound && uiState.draft != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = colors.surface,
+                ) {
+                    Column(modifier = Modifier.navigationBarsPadding()) {
+                        HorizontalDivider(thickness = 1.dp, color = colors.outline)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    horizontal = RiseupSpacing.Space24,
+                                    vertical = RiseupSpacing.Space12,
+                                ),
+                            verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
+                        ) {
+                            if (uiState.saveBlocked) {
+                                ValidationBanner(message = stringResource(R.string.error_save_blocked))
+                            }
+                            Button(
+                                onClick = viewModel::save,
+                                enabled = !uiState.isSaving,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp),
+                                shape = MaterialTheme.shapes.small,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.accent,
+                                    contentColor = colors.onAccent,
+                                ),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.button_save),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    ) { innerPadding ->
+        when {
+            uiState.isLoading -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    EditLoadingSkeleton()
+                }
+            }
+            uiState.notFound || uiState.draft == null -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(RiseupSpacing.Space24),
+                    verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space16),
+                ) {
+                    ValidationBanner(message = stringResource(R.string.error_alarm_not_found))
+                    Button(
+                        onClick = onBack,
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                        shape = MaterialTheme.shapes.small,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.accent,
+                            contentColor = colors.onAccent,
+                        ),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_back),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
+                }
+            }
+            else -> {
+                val draft = uiState.draft!!
+                val timePickerState = rememberTimePickerState(
+                    initialHour = draft.hour,
+                    initialMinute = draft.minute,
+                    is24Hour = is24Hour,
+                )
+
+                LaunchedEffect(timePickerState.hour, timePickerState.minute) {
+                    if (timePickerState.hour != draft.hour || timePickerState.minute != draft.minute) {
+                        viewModel.setTime(timePickerState.hour, timePickerState.minute)
+                    }
+                }
+
+                val defaultRingtoneTitle = stringResource(R.string.ringtone_default)
+                val ringtoneTitle = remember(context, draft.ringtoneUri, defaultRingtoneTitle) {
+                    resolveRingtoneTitle(context, draft.ringtoneUri, defaultRingtoneTitle)
+                }
+
+                val errorText = uiState.validationError?.let { localizedValidationError(it) }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            horizontal = RiseupSpacing.Space24,
+                            vertical = RiseupSpacing.Space16,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space16),
+                ) {
+                    TimeSection(
+                        timePickerState = timePickerState,
+                        useKeypadInput = useKeypadInput,
+                        onToggleInputMode = { useKeypadInput = !useKeypadInput },
+                        errorMessage = errorText.takeIf { uiState.validationSection == ValidationSection.TIME },
+                    )
+                    RepeatSection(
+                        repeatDaysMask = draft.repeatDaysMask,
+                        onToggleDay = viewModel::toggleDay,
+                        onSelectMask = viewModel::setRepeatMask,
+                    )
+                    LabelSection(
+                        label = draft.label,
+                        onLabelChange = viewModel::setLabel,
+                        errorMessage = errorText.takeIf { uiState.validationSection == ValidationSection.LABEL },
+                    )
+                    MissionsSection(
+                        missions = draft.missions,
+                        onMoveUp = viewModel::moveMissionUp,
+                        onMoveDown = viewModel::moveMissionDown,
+                        onRemove = viewModel::removeMission,
+                        onAddClick = {
+                            if (draft.missions.size >= com.riseup.alarm.AppConfig.MAX_MISSIONS) {
+                                viewModel.addMission(
+                                    com.riseup.alarm.data.MissionConfig.Squats(reps = 15),
+                                )
+                            } else {
+                                showMissionSheet = true
+                            }
+                        },
+                        errorMessage = errorText.takeIf { uiState.validationSection == ValidationSection.MISSIONS },
+                    )
+                    AfterWakeupSection(
+                        prepMinutes = draft.prepMinutes,
+                        onPrepMinutesChange = viewModel::setPrepMinutes,
+                        awakeMonitorEnabled = draft.awakeMonitorEnabled,
+                        onAwakeMonitorChange = viewModel::setAwakeMonitorEnabled,
+                        errorMessage = errorText.takeIf { uiState.validationSection == ValidationSection.AFTER_WAKEUP },
+                    )
+                    SoundSection(
+                        ringtoneTitle = ringtoneTitle,
+                        onPickRingtone = {
+                            val existingUri = draft.ringtoneUri?.let { Uri.parse(it) }
+                            val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                                putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                                putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
+                            }
+                            try {
+                                ringtonePickerLauncher.launch(intent)
+                            } catch (_: ActivityNotFoundException) {
+                                // No ringtone picker installed on this device.
+                            }
+                        },
+                        rampVolume = draft.rampVolume,
+                        onRampVolumeChange = viewModel::setRampVolume,
+                        vibrate = draft.vibrate,
+                        onVibrateChange = viewModel::setVibrate,
+                    )
+                }
+            }
+        }
+    }
+
+    if (showMissionSheet) {
+        MissionPickerSheet(
+            onDismiss = { showMissionSheet = false },
+            onAddMission = { mission ->
+                showMissionSheet = false
+                viewModel.addMission(mission)
+            },
+        )
+    }
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            containerColor = colors.surfaceHigh,
+            shape = MaterialTheme.shapes.medium,
+            title = {
+                Text(
+                    text = stringResource(R.string.discard_dialog_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.textPrimary,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDiscardDialog = false
+                        onBack()
+                    },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    shape = MaterialTheme.shapes.small,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.danger,
+                        contentColor = colors.onAccent,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_discard),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDiscardDialog = false },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_keep_editing),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.textPrimary,
+                    )
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun localizedValidationError(error: AlarmValidationError): String = stringResource(
+    when (error) {
+        AlarmValidationError.E_TIME_RANGE -> R.string.error_time_range
+        AlarmValidationError.E_LABEL_TOO_LONG -> R.string.error_label_too_long
+        AlarmValidationError.E_NO_MISSION -> R.string.error_no_mission
+        AlarmValidationError.E_TOO_MANY_MISSIONS -> R.string.error_too_many_missions
+        AlarmValidationError.E_PREP_RANGE -> R.string.error_prep_range
+        AlarmValidationError.E_MISSION_PARAM -> R.string.error_mission_param
+    },
+)
+
+private fun resolveRingtoneTitle(
+    context: Context,
+    uriString: String?,
+    fallback: String,
+): String {
+    if (uriString.isNullOrBlank()) return fallback
+    return runCatching {
+        RingtoneManager.getRingtone(context, Uri.parse(uriString))?.getTitle(context)
+    }.getOrNull()?.takeIf { it.isNotBlank() } ?: fallback
+}

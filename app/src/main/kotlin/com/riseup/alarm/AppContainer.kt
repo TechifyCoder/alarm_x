@@ -7,7 +7,9 @@ import com.riseup.alarm.data.RiseupDatabase
 import com.riseup.alarm.data.SettingsStore
 import com.riseup.alarm.data.riseupSettingsDataStore
 import com.riseup.alarm.engine.AlarmSchedulerPort
+import com.riseup.alarm.engine.AlwaysAllowReliabilityGate
 import com.riseup.alarm.engine.NoOpAlarmScheduler
+import com.riseup.alarm.engine.ReliabilityGate
 
 object AppContainer {
     lateinit var db: RiseupDatabase
@@ -22,6 +24,9 @@ object AppContainer {
     lateinit var scheduler: AlarmSchedulerPort
         private set
 
+    lateinit var reliabilityGate: ReliabilityGate
+        private set
+
     fun init(context: Context) {
         if (::db.isInitialized) return
         val appContext = context.applicationContext
@@ -34,5 +39,6 @@ object AppContainer {
         alarmRepository = AlarmRepository(database.alarmDao())
         settingsStore = SettingsStore(appContext.riseupSettingsDataStore)
         scheduler = NoOpAlarmScheduler()
+        reliabilityGate = AlwaysAllowReliabilityGate()
     }
 }
