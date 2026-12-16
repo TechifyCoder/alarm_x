@@ -7,6 +7,8 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import com.riseup.alarm.diag.AppLog
 import com.riseup.alarm.diag.DevConfig
+import com.riseup.alarm.missions.SquatDetector
+import com.riseup.alarm.missions.SquatEvent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -132,7 +134,10 @@ class SensorHub(
     private var gravityY = 0f
     private var gravityZ = 0f
     private var hasGravityEstimate = false
+    private var latestGyroMag = 0f
+    private var latestUprightTiltDeg = 0f
     private var headingSmoothSteps = DevConfig.DEFAULT_HEADING_SMOOTH_STEPS
+    private val squatDetector = SquatDetector()
     private var isListeningInternal = false
 
     private val _state = MutableStateFlow(
@@ -155,16 +160,33 @@ class SensorHub(
         }
     }
 
+    fun updateDevConfig(config: DevConfig) {
+        val safe = config.clamped()
+        synchronized(lock) {
+            headingSmoothSteps = safe.headingSmoothSteps
+            squatDetector.updateConfig(
+                minCycleMs = safe.squatMinCycleMs,
+                maxCycleMs = safe.squatMaxCycleMs,
+                maxGyroMag = safe.squatGyroMax,
+                maxTiltDeg = safe.squatTiltMaxDeg,
+                threshold = safe.squatMinPeak,
+            )
+        }
+    }
+
     fun start() {
         synchronized(lock) {
             if (isListeningInternal) return
             val availability = gateway.availableSensors()
             cadenceWindow.reset()
             headingSmoother.reset()
+            squatDetector.reset()
             gravityX = 0f
             gravityY = 0f
             gravityZ = 0f
             hasGravityEstimate = false
+            latestGyroMag = 0f
+            latestUprightTiltDeg = 0f
 
             if (availability[SensorTypeKey.STEP_DETECTOR] != true &&
                 availability[SensorTypeKey.ACCELEROMETER] != true
@@ -204,7 +226,13 @@ class SensorHub(
             val wasListening = isListeningInternal
             gateway.unregisterAll()
             isListeningInternal = false
-            _state.update { it.copy(isListening = false) }
+            squatDetector.reset()
+            _state.update {
+                it.copy(
+                    isListening = false,
+                    squatPhase = squatDetector.phase,
+                )
+            }
             if (wasListening) {
                 logInfo(LOG_UNREGISTERED)
             }
@@ -248,6 +276,7 @@ class SensorHub(
                         gravityZ = sample.values[2]
                         hasGravityEstimate = true
                         val tilt = phoneTiltDegrees(gravityX, gravityY, gravityZ)
+                        latestUprightTiltDeg = uprightTiltDegrees(gravityX, gravityY, gravityZ)
                         _state.update { it.copy(phoneTiltDegrees = tilt) }
                     }
                 }
@@ -267,6 +296,7 @@ class SensorHub(
                             gravityZ = alpha * gravityZ + (1f - alpha) * sample.values[2]
                         }
                         val tilt = phoneTiltDegrees(gravityX, gravityY, gravityZ)
+                        latestUprightTiltDeg = uprightTiltDegrees(gravityX, gravityY, gravityZ)
                         _state.update { it.copy(phoneTiltDegrees = tilt) }
                     }
                 }
@@ -281,13 +311,41 @@ class SensorHub(
                             gy = gravityY,
                             gz = gravityZ,
                         )
-                        _state.update { it.copy(verticalLinearAccel = vertical) }
+                        val event = if (hasGravityEstimate) {
+                            squatDetector.consume(
+                                tMs = sample.timestampMillis,
+                                aVertical = vertical,
+                                gyroMag = latestGyroMag,
+                                tiltDeg = latestUprightTiltDeg,
+                            )
+                        } else {
+                            null
+                        }
+                        _state.update { current ->
+                            val nextReps = if (event is SquatEvent.RepCounted) {
+                                current.squatRepsInLab + 1
+                            } else {
+                                current.squatRepsInLab
+                            }
+                            val nextReject = if (event is SquatEvent.RepRejected) {
+                                event.reason
+                            } else {
+                                current.lastSquatRejectReason
+                            }
+                            current.copy(
+                                verticalLinearAccel = vertical,
+                                squatPhase = squatDetector.phase,
+                                squatRepsInLab = nextReps,
+                                lastSquatRejectReason = nextReject,
+                            )
+                        }
                     }
                 }
 
                 SensorTypeKey.GYROSCOPE -> {
                     if (sample.values.size >= 3) {
                         val mag = gyroMagnitude(sample.values[0], sample.values[1], sample.values[2])
+                        latestGyroMag = mag
                         _state.update { it.copy(gyroMagnitude = mag) }
                     }
                 }

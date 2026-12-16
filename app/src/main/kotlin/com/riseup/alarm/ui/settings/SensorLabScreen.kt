@@ -52,6 +52,8 @@ import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.diag.AppLog
 import com.riseup.alarm.diag.DevConfig
+import com.riseup.alarm.missions.SquatPhase
+import com.riseup.alarm.missions.SquatRejectReason
 import com.riseup.alarm.sensors.AndroidSensorGateway
 import com.riseup.alarm.sensors.DEBUG_LOG_TAIL_LIMIT
 import com.riseup.alarm.sensors.SensorAccuracyLabel
@@ -88,8 +90,8 @@ fun SensorLabScreen(
     var showPermanentDenied by rememberSaveable { mutableStateOf(false) }
     var showTemporaryDenied by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(devConfig?.headingSmoothSteps) {
-        devConfig?.let { sensorHub.updateHeadingSmoothSteps(it.headingSmoothSteps) }
+    LaunchedEffect(devConfig) {
+        devConfig?.let(sensorHub::updateDevConfig)
     }
 
     LaunchedEffect(snapshot.isListening) {
@@ -393,6 +395,32 @@ private fun LiveTelemetryCard(
                     R.string.sensor_lab_tilt_value,
                     formatOneDecimal(snapshot.phoneTiltDegrees),
                 ),
+            )
+            val squatPhaseText = stringResource(
+                when (snapshot.squatPhase) {
+                    SquatPhase.IDLE -> R.string.squat_phase_idle
+                    SquatPhase.DOWN_1 -> R.string.squat_phase_down_1
+                    SquatPhase.UP_2 -> R.string.squat_phase_up_2
+                    SquatPhase.DOWN_3 -> R.string.squat_phase_down_3
+                },
+            )
+            val rejectReasonText = stringResource(
+                when (snapshot.lastSquatRejectReason) {
+                    null -> R.string.squat_reject_none
+                    SquatRejectReason.TOO_FAST -> R.string.squat_reject_too_fast
+                    SquatRejectReason.TOO_SLOW -> R.string.squat_reject_too_slow
+                    SquatRejectReason.SHAKING -> R.string.squat_reject_shaking
+                    SquatRejectReason.TILTED -> R.string.squat_reject_tilted
+                    SquatRejectReason.WEAK -> R.string.squat_reject_weak
+                },
+            )
+            MetricRow(
+                label = stringResource(R.string.sensor_lab_squat_state),
+                value = squatPhaseText,
+            )
+            MetricRow(
+                label = stringResource(R.string.sensor_lab_squat_reject),
+                value = rejectReasonText,
             )
         }
     }

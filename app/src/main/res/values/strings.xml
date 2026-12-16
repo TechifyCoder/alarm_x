@@ -193,4 +193,29 @@
     <string name="devcfg_squat_tilt_max_deg">SQUAT_TILT_MAX_DEG</string>
     <string name="devcfg_stride_factor">STRIDE_FACTOR</string>
     <string name="devcfg_heading_smooth_steps">HEADING_SMOOTH_STEPS</string>
+
+    <string name="squats_counter_progress">%1$d / %2$d</string>
+    <string name="squats_instruction">Hold the phone against your chest, screen facing out.</string>
+    <string name="squats_calibrate_prompt">Do one practice squat to start.</string>
+    <string name="squats_missing_sensor_error">This phone has no motion sensor for squats.</string>
+    <string name="squats_hint_too_fast">Too fast. Squat slowly.</string>
+    <string name="squats_hint_too_slow">Too slow. Keep a steady pace.</string>
+    <string name="squats_hint_shaking">Phone is shaking. Hold it still.</string>
+    <string name="squats_hint_tilted">Keep the phone upright.</string>
+    <string name="squats_hint_weak">Squat deeper.</string>
+    <string name="squats_motion_up">Up</string>
+    <string name="squats_motion_down">Down</string>
+    <string name="squats_threshold_label">Threshold: %1$s m/s2</string>
+    <string name="sensor_lab_squat_state">Squat state</string>
+    <string name="sensor_lab_squat_reject">Last reject reason</string>
+    <string name="squat_phase_idle">Idle</string>
+    <string name="squat_phase_down_1">Down (1 of 3)</string>
+    <string name="squat_phase_up_2">Up (2 of 3)</string>
+    <string name="squat_phase_down_3">Down (3 of 3)</string>
+    <string name="squat_reject_none">None</string>
+    <string name="squat_reject_too_fast">Too fast</string>
+    <string name="squat_reject_too_slow">Too slow</string>
+    <string name="squat_reject_shaking">Shaking</string>
+    <string name="squat_reject_tilted">Tilted</string>
+    <string name="squat_reject_weak">Weak</string>
 </resources>

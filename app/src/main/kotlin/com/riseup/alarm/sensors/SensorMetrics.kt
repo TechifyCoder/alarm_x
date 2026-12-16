@@ -1,6 +1,8 @@
 package com.riseup.alarm.sensors
 
 import com.riseup.alarm.diag.DevConfig
+import com.riseup.alarm.missions.SquatPhase
+import com.riseup.alarm.missions.SquatRejectReason
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -36,6 +38,9 @@ data class SensorSnapshot(
     val gyroMagnitude: Float = 0f,
     val phoneTiltDegrees: Float = 0f,
     val availability: Map<SensorTypeKey, Boolean> = SensorTypeKey.entries.associateWith { false },
+    val squatPhase: SquatPhase = SquatPhase.IDLE,
+    val squatRepsInLab: Int = 0,
+    val lastSquatRejectReason: SquatRejectReason? = null,
 ) {
     val hasStepFallbackWarning: Boolean
         get() = availability[SensorTypeKey.STEP_DETECTOR] != true &&
@@ -144,6 +149,17 @@ fun phoneTiltDegrees(gx: Float, gy: Float, gz: Float): Float {
     val gMag = sqrt((gx * gx + gy * gy + gz * gz).toDouble()).toFloat()
     if (gMag < 1e-3f) return 0f
     val cosTheta = (abs(gz) / gMag).coerceIn(0f, 1f)
+    return (acos(cosTheta.toDouble()) * 180.0 / PI).toFloat()
+}
+
+/**
+ * Computes tilt angle in degrees away from portrait upright (+Y up, screen facing out):
+ * 0 deg when held upright portrait, 90 deg when laid flat, 180 deg when upside down.
+ */
+fun uprightTiltDegrees(gx: Float, gy: Float, gz: Float): Float {
+    val gMag = sqrt((gx * gx + gy * gy + gz * gz).toDouble()).toFloat()
+    if (gMag < 1e-3f) return 0f
+    val cosTheta = (gy / gMag).coerceIn(-1f, 1f)
     return (acos(cosTheta.toDouble()) * 180.0 / PI).toFloat()
 }
 

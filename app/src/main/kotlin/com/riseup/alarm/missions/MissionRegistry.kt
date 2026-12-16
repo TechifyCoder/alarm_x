@@ -54,9 +54,20 @@ object MissionRegistry {
         )
     }
 
+    private val squatsRunner: MissionRunner = { config, startProgressJson, onProgress, onComplete ->
+        val squatsConfig = config as? MissionConfig.Squats
+            ?: MissionConfig.Squats(reps = 5)
+        SquatsMissionRunner(
+            config = squatsConfig,
+            startProgressJson = startProgressJson,
+            onProgress = onProgress,
+            onComplete = onComplete,
+        )
+    }
+
     fun runnerFor(config: MissionConfig): MissionRunner = when (config) {
         is MissionConfig.Maths -> mathsRunner
-        is MissionConfig.Squats -> mathsRunner
+        is MissionConfig.Squats -> squatsRunner
         is MissionConfig.Running -> mathsRunner
     }
 }

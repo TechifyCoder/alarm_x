@@ -1,6 +1,6 @@
 # Riseup
 
-Android app for Riseup (`com.riseup.alarm`, version `0.1.9`, versionCode `9`), built with Kotlin, Jetpack Compose, Material 3, Navigation 3, Room (KSP), kotlinx-serialization-json, and DataStore Preferences. Includes the mission runner framework (`MissionRegistry`, `MissionHostScreen`) and the custom-keypad Maths mission with persistence and 90 s idle watchdog.
+Android app for Riseup (`com.riseup.alarm`, version `0.1.11`, versionCode `11`), built with Kotlin, Jetpack Compose, Material 3, Navigation 3, Room (KSP), kotlinx-serialization-json, and DataStore Preferences. Includes accelerometer-based **Squats** mission with practice calibration, rejection hints, session progress recovery, 90 s idle watchdog, missing-sensor Maths fallback, and Sensor Lab squat-phase telemetry.
 
 ## UI rules
 
@@ -8,9 +8,9 @@ See [docs/UI_RULES.md](docs/UI_RULES.md).
 
 ## HOW TO TEST
 
-a. Make an alarm with Maths Easy x2 and Maths Medium x1. Fire a test alarm (or let the alarm fire).
-b. Start mission, answer wrong once. Expected: shake and a new problem.
-c. Answer the first mission correctly twice. Expected: moves to mission 2 of 2.
-d. Lock the phone mid-mission, unlock. Expected: same screen, alarm still ringing.
-e. Wait 90 s untouched. Expected: "Mission restarted."
-f. Finish all. Expected: sound stops, session ends.
+a. Sensor Lab: do a squat holding the phone to your chest. Expected: squat state moves through the three phases.
+b. Create an alarm with Squats x5, fire a test alarm, do the practice squat. Expected: counter starts.
+c. Squat quickly. Expected: "Too fast. Squat slowly."
+d. Shake the phone with your wrist. Expected: "Phone is shaking. Hold it still."
+e. Finish 5 reps. Expected: mission completes.
+f. Tune SQUAT_* sliders if reps are missed; report the final values.
