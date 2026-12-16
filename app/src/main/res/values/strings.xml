@@ -314,4 +314,16 @@
     <string name="prep_button_ready">I am ready</string>
     <string name="monitor_placeholder_body">Monitoring starts in the next update.</string>
     <string name="dev_monitor_finish">[DEV] Finish</string>
+    <string name="notification_channel_monitor">Study session</string>
+    <string name="notification_monitor_text">Study session, %1$d min left</string>
+    <string name="ringing_relapse_label">You fell asleep. Wake up.</string>
+    <string name="monitor_status_title">Study session</string>
+    <string name="monitor_status_progress">%1$s / %2$s</string>
+    <string name="monitor_chip_awake">Awake</string>
+    <string name="monitor_chip_reduced_protection">Reduced protection</string>
+    <string name="monitor_screen_off_limit">Screen-off limit: %1$d min</string>
+    <string name="settings_screen_off_limit_label">Screen-off limit (minutes)</string>
+    <string name="developer_monitor_override_label">Monitor length override (minutes)</string>
+    <string name="developer_monitor_override_default">Default (%1$d min)</string>
+    <string name="developer_monitor_override_minutes">%1$d min</string>
 </resources>

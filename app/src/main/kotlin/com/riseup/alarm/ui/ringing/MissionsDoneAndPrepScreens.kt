@@ -39,6 +39,7 @@ import com.riseup.alarm.engine.formatPrepCountdownMmSs
 import com.riseup.alarm.engine.hasWallClockJumped
 import com.riseup.alarm.session.AlarmSession
 import com.riseup.alarm.session.EndReason
+import com.riseup.alarm.session.RingReason
 import com.riseup.alarm.session.SessionEvent
 import com.riseup.alarm.session.SessionState
 import com.riseup.alarm.ui.theme.RiseupSpacing
@@ -65,7 +66,11 @@ fun MissionsDoneScreen(
     var showEmergencySheet by remember { mutableStateOf(false) }
     var autoFinishedComplete by remember(session.alarmId) { mutableStateOf(false) }
 
-    LaunchedEffect(session.alarmId, session.state) {
+    LaunchedEffect(session.alarmId, session.state, session.ringReason) {
+        if (session.state == SessionState.MISSIONS_DONE && session.ringReason == RingReason.RELAPSE) {
+            AppContainer.monitorCoordinator.returnFromRelapseMissionToMonitoring()
+            return@LaunchedEffect
+        }
         val loaded = withContext(Dispatchers.IO) {
             AppContainer.prepTransitionCoordinator.loadOptionsForSession(session.alarmId)
         }

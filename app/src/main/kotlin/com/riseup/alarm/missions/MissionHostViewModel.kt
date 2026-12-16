@@ -38,6 +38,7 @@ class MissionHostViewModel(
     private val sessionRepository: SessionRepository,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val logError: (String) -> Unit = { code -> AppLog.log("E", "MissionHost", code) },
+    private val onRelapseCompleted: (suspend () -> Unit)? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MissionHostUiState())
@@ -111,19 +112,27 @@ class MissionHostViewModel(
         completedIndex = current.missionIndex
         val isLast = current.missionIndex >= current.missions.lastIndex
 
-        sessionRepository.apply(SessionEvent.MissionDone(isLast = isLast))
+        val reduction = sessionRepository.apply(SessionEvent.MissionDone(isLast = isLast))
+        if (reduction is SessionReduction.Ok &&
+            reduction.session.state == SessionState.MISSIONS_DONE &&
+            reduction.session.ringReason == RingReason.RELAPSE
+        ) {
+            onRelapseCompleted?.invoke()
+        }
     }
 
     companion object {
         fun factory(
             alarmRepository: AlarmRepository,
             sessionRepository: SessionRepository,
+            onRelapseCompleted: (suspend () -> Unit)? = null,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
                 MissionHostViewModel(
                     alarmRepository = alarmRepository,
                     sessionRepository = sessionRepository,
+                    onRelapseCompleted = onRelapseCompleted,
                 ) as T
         }
     }

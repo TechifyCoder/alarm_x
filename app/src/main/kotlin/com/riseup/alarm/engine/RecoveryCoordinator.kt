@@ -61,6 +61,8 @@ class RecoveryCoordinator(
     private val logInfo: (String) -> Unit = { msg -> AppLog.log("I", RECOVERY_TAG, msg) },
     private val onResumePrep: (suspend (AlarmSession) -> Unit)? = null,
     private val onFinishOrMonitor: (suspend (AlarmSession) -> Unit)? = null,
+    private val onInterruptAndRelapse: (suspend (AlarmSession) -> Unit)? = null,
+    private val onCompleteMonitor: (suspend () -> Unit)? = null,
     private val recoveryScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
     suspend fun recoverFromPersistedSession(): BootRecoveryAction {
@@ -90,10 +92,21 @@ class RecoveryCoordinator(
                     logInfo("TODO executor action=FinishOrMonitor")
                 }
             }
-            BootRecoveryAction.InterruptAndRelapse,
-            BootRecoveryAction.Complete,
-            -> {
-                logInfo("TODO executor action=${action::class.simpleName}")
+            BootRecoveryAction.InterruptAndRelapse -> {
+                val handler = onInterruptAndRelapse
+                if (handler != null) {
+                    handler(session)
+                } else {
+                    logInfo("TODO executor action=InterruptAndRelapse")
+                }
+            }
+            BootRecoveryAction.Complete -> {
+                val handler = onCompleteMonitor
+                if (handler != null) {
+                    handler()
+                } else {
+                    logInfo("TODO executor action=Complete")
+                }
             }
         }
         return action
@@ -125,10 +138,21 @@ class RecoveryCoordinator(
                     logInfo("TODO executor action=FinishOrMonitor")
                 }
             }
-            BootRecoveryAction.InterruptAndRelapse,
-            BootRecoveryAction.Complete,
-            -> {
-                logInfo("TODO executor action=${action::class.simpleName}")
+            BootRecoveryAction.InterruptAndRelapse -> {
+                val handler = onInterruptAndRelapse
+                if (handler != null && session != null) {
+                    recoveryScope.launch { handler(session) }
+                } else {
+                    logInfo("TODO executor action=InterruptAndRelapse")
+                }
+            }
+            BootRecoveryAction.Complete -> {
+                val handler = onCompleteMonitor
+                if (handler != null) {
+                    recoveryScope.launch { handler() }
+                } else {
+                    logInfo("TODO executor action=Complete")
+                }
             }
         }
         return action

@@ -46,7 +46,7 @@ import com.riseup.alarm.ui.home.rememberAddAlarmWithNotificationFlow
 import com.riseup.alarm.ui.icons.AlarmOutlineIcon
 import com.riseup.alarm.ui.icons.SettingsOutlineIcon
 import com.riseup.alarm.ui.ringing.MissionsDoneScreen
-import com.riseup.alarm.ui.ringing.MonitorPlaceholderScreen
+import com.riseup.alarm.ui.ringing.MonitorStatusScreen
 import com.riseup.alarm.ui.ringing.PrepScreen
 import com.riseup.alarm.ui.ringing.RingingScreen
 import com.riseup.alarm.ui.screens.OnboardingScreen
@@ -109,7 +109,7 @@ fun RiseupNavigation(
             SessionState.INTERRUPTED,
             -> {
                 val last = backStack.lastOrNull()
-                val keepCompleteScreen = last == MissionsDoneRoute &&
+                val keepCompleteScreen = (last == MissionsDoneRoute || last == MonitorPlaceholderRoute) &&
                     session.state == SessionState.COMPLETED &&
                     session.endReason == EndReason.DONE
                 if (!keepCompleteScreen && (
@@ -124,7 +124,6 @@ fun RiseupNavigation(
                     backStack.add(HomeRoute)
                 }
             }
-            else -> Unit
         }
     }
 
@@ -284,7 +283,13 @@ fun RiseupNavigation(
                     PrepScreen(session = session)
                 }
                 entry<MonitorPlaceholderRoute> {
-                    MonitorPlaceholderScreen()
+                    MonitorStatusScreen(
+                        session = session,
+                        onNavigateHome = {
+                            backStack.clear()
+                            backStack.add(HomeRoute)
+                        },
+                    )
                 }
             },
         )

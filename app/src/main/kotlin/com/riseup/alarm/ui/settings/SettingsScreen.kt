@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.widget.Toast
+import com.riseup.alarm.AppConfig
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.data.Alarm
@@ -46,6 +47,9 @@ import com.riseup.alarm.diag.AppLog
 import com.riseup.alarm.engine.AlarmAudioPlayer
 import com.riseup.alarm.engine.AlarmWatchdogRunner
 import com.riseup.alarm.engine.AlarmWatchdogScheduler
+import com.riseup.alarm.engine.MonitorPrefs
+import com.riseup.alarm.engine.SCREEN_OFF_LIMIT_MAX
+import com.riseup.alarm.engine.SCREEN_OFF_LIMIT_MIN
 import com.riseup.alarm.engine.TEST_ALARM_ID
 import com.riseup.alarm.session.SessionEvent
 import com.riseup.alarm.session.SessionReduction
@@ -82,6 +86,9 @@ fun SettingsScreen(
     var developerUnlocked by rememberSaveable { mutableStateOf(false) }
     val userSettings by AppContainer.settingsStore.settings.collectAsStateWithLifecycle(
         initialValue = UserSettings(),
+    )
+    val monitorPrefs by AppContainer.monitorStateStore.prefs.collectAsStateWithLifecycle(
+        initialValue = MonitorPrefs(),
     )
     val heightScope = rememberCoroutineScope()
 
@@ -288,6 +295,67 @@ fun SettingsScreen(
                             } else {
                                 colors.textMuted
                             },
+                        )
+                    }
+                }
+            }
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = colors.surface,
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(width = 1.dp, color = colors.outline),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .padding(horizontal = RiseupSpacing.Space16, vertical = RiseupSpacing.Space8),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_screen_off_limit_label),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.textPrimary,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = RiseupSpacing.Space12),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space4),
+                ) {
+                    val limit = monitorPrefs.screenOffLimitMin
+                    IconButton(
+                        onClick = {
+                            heightScope.launch {
+                                AppContainer.monitorStateStore.setScreenOffLimitMin(limit - 1)
+                            }
+                        },
+                        enabled = limit > SCREEN_OFF_LIMIT_MIN,
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    ) {
+                        MinusOutlineIcon(
+                            tint = if (limit > SCREEN_OFF_LIMIT_MIN) colors.textPrimary else colors.textMuted,
+                        )
+                    }
+                    Text(
+                        text = limit.toString(),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.textPrimary,
+                    )
+                    IconButton(
+                        onClick = {
+                            heightScope.launch {
+                                AppContainer.monitorStateStore.setScreenOffLimitMin(limit + 1)
+                            }
+                        },
+                        enabled = limit < SCREEN_OFF_LIMIT_MAX,
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    ) {
+                        PlusOutlineIcon(
+                            tint = if (limit < SCREEN_OFF_LIMIT_MAX) colors.textPrimary else colors.textMuted,
                         )
                     }
                 }
@@ -551,6 +619,78 @@ fun SettingsScreen(
                             color = if (shieldTestModeActive) colors.accent else colors.textPrimary,
                         )
                         ChevronRightOutlineIcon(tint = colors.textMuted)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .padding(vertical = RiseupSpacing.Space8),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = RiseupSpacing.Space12),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.developer_monitor_override_label),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colors.textPrimary,
+                            )
+                            Text(
+                                text = if (monitorPrefs.monitorOverrideMin == 0) {
+                                    stringResource(
+                                        R.string.developer_monitor_override_default,
+                                        AppConfig.MONITOR_DEFAULT_MINUTES,
+                                    )
+                                } else {
+                                    stringResource(
+                                        R.string.developer_monitor_override_minutes,
+                                        monitorPrefs.monitorOverrideMin,
+                                    )
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.textMuted,
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space4),
+                        ) {
+                            val overrideMin = monitorPrefs.monitorOverrideMin
+                            IconButton(
+                                onClick = {
+                                    scope.launch {
+                                        AppContainer.monitorStateStore.setMonitorOverrideMin(overrideMin - 1)
+                                    }
+                                },
+                                enabled = overrideMin > 0,
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                            ) {
+                                MinusOutlineIcon(
+                                    tint = if (overrideMin > 0) colors.textPrimary else colors.textMuted,
+                                )
+                            }
+                            Text(
+                                text = overrideMin.toString(),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colors.textPrimary,
+                            )
+                            IconButton(
+                                onClick = {
+                                    scope.launch {
+                                        AppContainer.monitorStateStore.setMonitorOverrideMin(overrideMin + 1)
+                                    }
+                                },
+                                enabled = overrideMin < 180,
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                            ) {
+                                PlusOutlineIcon(
+                                    tint = if (overrideMin < 180) colors.textPrimary else colors.textMuted,
+                                )
+                            }
+                        }
                     }
                 }
             }

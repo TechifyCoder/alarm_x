@@ -44,6 +44,7 @@ import com.riseup.alarm.engine.SELF_TEST_ALARM_ID
 import com.riseup.alarm.engine.TEST_ALARM_ID
 import com.riseup.alarm.engine.missionCounterIndices
 import com.riseup.alarm.session.AlarmSession
+import com.riseup.alarm.session.RingReason
 import com.riseup.alarm.session.SessionEvent
 import com.riseup.alarm.ui.home.formatAlarmTime
 import com.riseup.alarm.ui.theme.RiseupSpacing
@@ -68,13 +69,14 @@ fun RingingScreen(
     val scope = rememberCoroutineScope()
     val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
     val testAlarmLabel = stringResource(R.string.ringing_test_alarm_label)
+    val relapseLabel = stringResource(R.string.ringing_relapse_label)
 
-    var label by remember(session.alarmId) {
+    var label by remember(session.alarmId, session.ringReason) {
         mutableStateOf(
-            if (session.alarmId == TEST_ALARM_ID || session.alarmId == SELF_TEST_ALARM_ID) {
-                testAlarmLabel
-            } else {
-                ""
+            when {
+                session.ringReason == RingReason.RELAPSE -> relapseLabel
+                session.alarmId == TEST_ALARM_ID || session.alarmId == SELF_TEST_ALARM_ID -> testAlarmLabel
+                else -> ""
             },
         )
     }
@@ -94,13 +96,15 @@ fun RingingScreen(
     var starting by remember { mutableStateOf(false) }
     var showEmergencySheet by remember { mutableStateOf(false) }
 
-    LaunchedEffect(session.alarmId) {
+    LaunchedEffect(session.alarmId, session.ringReason) {
         if (session.alarmId > 0L) {
             val alarm = withContext(Dispatchers.IO) {
                 AppContainer.alarmRepository.getById(session.alarmId)
             }
             if (alarm != null) {
-                label = alarm.label
+                if (session.ringReason != RingReason.RELAPSE) {
+                    label = alarm.label
+                }
                 displayHour = alarm.hour
                 displayMinute = alarm.minute
                 totalMissions = decodeMissions(alarm.missionsJson).size.coerceAtLeast(1)

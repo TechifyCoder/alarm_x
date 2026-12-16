@@ -12,7 +12,12 @@ import com.riseup.alarm.diag.riseupDevConfigDataStore
 import com.riseup.alarm.engine.AlarmMetaStore
 import com.riseup.alarm.engine.AlarmRingingService
 import com.riseup.alarm.engine.AlarmSchedulerPort
+import com.riseup.alarm.engine.AndroidMonitorAlarmPort
 import com.riseup.alarm.engine.AndroidPrepAlarmPort
+import com.riseup.alarm.engine.MonitorAlarmPort
+import com.riseup.alarm.engine.MonitorCoordinator
+import com.riseup.alarm.engine.MonitorService
+import com.riseup.alarm.engine.MonitorStateStore
 import com.riseup.alarm.engine.PrepAlarmPort
 import com.riseup.alarm.engine.PrepTransitionCoordinator
 import com.riseup.alarm.engine.RealAlarmScheduler
@@ -20,6 +25,8 @@ import com.riseup.alarm.engine.RealReliabilityGate
 import com.riseup.alarm.engine.RecoveryCoordinator
 import com.riseup.alarm.engine.ReliabilityGate
 import com.riseup.alarm.engine.SoftChimePlayer
+import com.riseup.alarm.engine.resolveMonitorDurationMinutes
+import com.riseup.alarm.engine.riseupMonitorDataStore
 import com.riseup.alarm.shield.ShieldCoordinator
 import com.riseup.alarm.engine.riseupAlarmMetaDataStore
 import com.riseup.alarm.reliability.AndroidReliabilitySignalReader
@@ -75,6 +82,12 @@ object AppContainer {
         private set
     lateinit var prepTransitionCoordinator: PrepTransitionCoordinator
         private set
+    lateinit var monitorStateStore: MonitorStateStore
+        private set
+    lateinit var monitorAlarmPort: MonitorAlarmPort
+        private set
+    lateinit var monitorCoordinator: MonitorCoordinator
+        private set
     lateinit var shieldCoordinator: ShieldCoordinator
         private set
 
@@ -125,6 +138,16 @@ object AppContainer {
         reliabilityGate = RealReliabilityGate(reliabilityChecker)
         val androidPrepPort = AndroidPrepAlarmPort(appContext)
         prepAlarmPort = androidPrepPort
+        monitorStateStore = MonitorStateStore(appContext.riseupMonitorDataStore)
+        val androidMonitorPort = AndroidMonitorAlarmPort(appContext)
+        monitorAlarmPort = androidMonitorPort
+        monitorCoordinator = MonitorCoordinator(
+            sessionRepository = sessionRepository,
+            monitorStateStore = monitorStateStore,
+            monitorAlarmPort = androidMonitorPort,
+            startMonitorService = { MonitorService.start(appContext) },
+            startRingingService = { alarmId -> AlarmRingingService.start(appContext, alarmId) },
+        )
         prepTransitionCoordinator = PrepTransitionCoordinator(
             alarmRepository = alarmRepository,
             sessionRepository = sessionRepository,
@@ -132,6 +155,12 @@ object AppContainer {
             onPrepEndCue = {
                 SoftChimePlayer.playOnce(appContext)
                 SoftChimePlayer.wakeScreenBriefly(appContext)
+            },
+            monitorDurationMinutesProvider = {
+                resolveMonitorDurationMinutes(monitorStateStore.current().monitorOverrideMin)
+            },
+            onMonitorStarted = { startedAt, endsAt, alarmId ->
+                monitorCoordinator.onMonitorStarted(startedAt, endsAt, alarmId)
             },
         )
         recoveryCoordinator = RecoveryCoordinator(
@@ -145,6 +174,12 @@ object AppContainer {
                     playChimeAndWake = true,
                     expectedPrepEndsAt = session.prepEndsAt,
                 )
+            },
+            onInterruptAndRelapse = { session ->
+                monitorCoordinator.handleBootInterruptAndRelapse(session)
+            },
+            onCompleteMonitor = {
+                monitorCoordinator.handleBootMonitorComplete()
             },
         )
     }

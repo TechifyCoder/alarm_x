@@ -133,6 +133,8 @@ class PrepTransitionCoordinator(
     private val onPrepEndCue: (Long) -> Unit = {},
     private val logError: (String) -> Unit = { code -> AppLog.log("E", PREP_TAG, code) },
     private val logInfo: (String) -> Unit = { msg -> AppLog.log("I", PREP_TAG, msg) },
+    private val monitorDurationMinutesProvider: suspend () -> Int = { AppConfig.MONITOR_DEFAULT_MINUTES },
+    private val onMonitorStarted: suspend (startedAt: Long, endsAt: Long, alarmId: Long) -> Unit = { _, _, _ -> },
 ) {
     private val mutex = Mutex()
 
@@ -171,12 +173,22 @@ class PrepTransitionCoordinator(
         val current = sessionRepository.refresh()
         if (current.state != SessionState.MISSIONS_DONE) return@withLock false
         val options = loadOptionsForSession(current.alarmId)
+        val now = clockMillis()
+        val endsAt = if (options.awakeMonitorEnabled) {
+            computeMonitorEndsAt(now, monitorDurationMinutesProvider())
+        } else {
+            0L
+        }
         val event = if (options.awakeMonitorEnabled) {
-            SessionEvent.StartMonitor(computeMonitorEndsAt(clockMillis()))
+            SessionEvent.StartMonitor(endsAt)
         } else {
             SessionEvent.Finish
         }
-        sessionRepository.apply(event) is SessionReduction.Ok
+        val ok = sessionRepository.apply(event) is SessionReduction.Ok
+        if (ok && options.awakeMonitorEnabled) {
+            onMonitorStarted(now, endsAt, current.alarmId)
+        }
+        ok
     }
 
     suspend fun takePrepTime(): Boolean = mutex.withLock {
@@ -247,11 +259,21 @@ class PrepTransitionCoordinator(
             onPrepEndCue(current.alarmId)
         }
         val options = loadOptionsForSession(current.alarmId)
+        val now = clockMillis()
+        val endsAt = if (options.awakeMonitorEnabled) {
+            computeMonitorEndsAt(now, monitorDurationMinutesProvider())
+        } else {
+            0L
+        }
         val event = if (options.awakeMonitorEnabled) {
-            SessionEvent.StartMonitor(computeMonitorEndsAt(clockMillis()))
+            SessionEvent.StartMonitor(endsAt)
         } else {
             SessionEvent.Finish
         }
-        return sessionRepository.apply(event) is SessionReduction.Ok
+        val ok = sessionRepository.apply(event) is SessionReduction.Ok
+        if (ok && options.awakeMonitorEnabled) {
+            onMonitorStarted(now, endsAt, current.alarmId)
+        }
+        return ok
     }
 }

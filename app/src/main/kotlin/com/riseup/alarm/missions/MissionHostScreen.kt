@@ -47,6 +47,9 @@ fun MissionHostScreen(
         factory = MissionHostViewModel.factory(
             alarmRepository = AppContainer.alarmRepository,
             sessionRepository = AppContainer.sessionRepository,
+            onRelapseCompleted = {
+                AppContainer.monitorCoordinator.returnFromRelapseMissionToMonitoring()
+            },
         ),
     ),
 ) {
