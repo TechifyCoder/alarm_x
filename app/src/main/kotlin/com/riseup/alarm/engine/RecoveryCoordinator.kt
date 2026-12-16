@@ -65,13 +65,18 @@ class RecoveryCoordinator(
     private val onCompleteMonitor: (suspend () -> Unit)? = null,
     private val recoveryScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
+    @Volatile
+    private var lastRingingStartAttemptMs: Long = 0L
+
     suspend fun recoverFromPersistedSession(): BootRecoveryAction {
         val session = sessionRepository.refresh()
         val action = decideBootRecovery(session, clockMillis())
         when (action) {
-            BootRecoveryAction.NoOp -> Unit
+            BootRecoveryAction.NoOp -> {
+                lastRingingStartAttemptMs = 0L
+            }
             BootRecoveryAction.ResumeRinging -> {
-                if (shouldResumeRingingService(action, isServiceRunning())) {
+                if (shouldStartRingingNow()) {
                     logInfo("resuming ringing service alarmId=${session.alarmId}")
                     startRingingService(session.alarmId)
                 }
@@ -115,9 +120,11 @@ class RecoveryCoordinator(
     fun recoverForSession(session: AlarmSession?): BootRecoveryAction {
         val action = decideBootRecovery(session, clockMillis())
         when (action) {
-            BootRecoveryAction.NoOp -> Unit
+            BootRecoveryAction.NoOp -> {
+                lastRingingStartAttemptMs = 0L
+            }
             BootRecoveryAction.ResumeRinging -> {
-                if (shouldResumeRingingService(action, isServiceRunning()) && session != null) {
+                if (shouldStartRingingNow() && session != null) {
                     logInfo("resuming ringing service alarmId=${session.alarmId}")
                     startRingingService(session.alarmId)
                 }
@@ -158,7 +165,20 @@ class RecoveryCoordinator(
         return action
     }
 
+    private fun shouldStartRingingNow(): Boolean {
+        if (!shouldResumeRingingService(BootRecoveryAction.ResumeRinging, isServiceRunning())) {
+            return false
+        }
+        val now = clockMillis()
+        if (lastRingingStartAttemptMs > 0L && (now - lastRingingStartAttemptMs) < START_DEBOUNCE_MS) {
+            return false
+        }
+        lastRingingStartAttemptMs = now
+        return true
+    }
+
     companion object {
         private const val RECOVERY_TAG = "Recovery"
+        private const val START_DEBOUNCE_MS = 3_000L
     }
 }

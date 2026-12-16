@@ -18,6 +18,7 @@ import com.riseup.alarm.MainActivity
 import com.riseup.alarm.R
 import com.riseup.alarm.data.Alarm
 import com.riseup.alarm.diag.AppLog
+import com.riseup.alarm.session.SessionState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,6 +40,9 @@ class AlarmRingingService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var observerJob: Job? = null
     private var volumeLockJob: Job? = null
+    private var missionPauseJob: Job? = null
+    private var lastObservedState: SessionState? = null
+    private var activeAlarm: Alarm? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var audioPlayer: AlarmAudioPlayer? = null
     private var stopRequested = false
@@ -88,12 +92,32 @@ class AlarmRingingService : Service() {
                     return@launch
                 }
                 val alarm = resolveAlarmForSession(initial.alarmId)
+                activeAlarm = alarm
+                lastObservedState = initial.state
                 audioPlayer?.start(alarm)
                 startVolumeLockLoop()
 
                 AppContainer.sessionRepository.session.collect { session ->
+                    val prev = lastObservedState
+                    lastObservedState = session.state
                     if (!shouldKeepRinging(session.state)) {
+                        missionPauseJob?.cancel()
+                        missionPauseJob = null
                         stopSafely()
+                        return@collect
+                    }
+                    if (shouldPauseAudioOnTransition(prev, session.state)) {
+                        missionPauseJob?.cancel()
+                        audioPlayer?.pause()
+                        missionPauseJob = serviceScope.launch {
+                            delay(MISSION_START_AUDIO_PAUSE_MS)
+                            if (!stopRequested &&
+                                isRunning &&
+                                AppContainer.sessionRepository.session.value.state == SessionState.MISSION
+                            ) {
+                                activeAlarm?.let { audioPlayer?.resume(it) }
+                            }
+                        }
                     }
                 }
             }
@@ -103,6 +127,8 @@ class AlarmRingingService : Service() {
     }
 
     override fun onDestroy() {
+        missionPauseJob?.cancel()
+        missionPauseJob = null
         volumeLockJob?.cancel()
         volumeLockJob = null
         observerJob?.cancel()
@@ -118,6 +144,8 @@ class AlarmRingingService : Service() {
     private fun stopSafely() {
         if (stopRequested) return
         stopRequested = true
+        missionPauseJob?.cancel()
+        missionPauseJob = null
         volumeLockJob?.cancel()
         volumeLockJob = null
         observerJob?.cancel()

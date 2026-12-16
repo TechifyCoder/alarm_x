@@ -1,5 +1,6 @@
 package com.riseup.alarm.engine
 
+import com.riseup.alarm.session.SessionState
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -11,6 +12,12 @@ const val RAMP_LOG_INTERVAL_MS = 5_000L
 
 const val VOLUME_LOCK_INTERVAL_MS = 1_000L
 const val VOLUME_LOCK_LOG_THROTTLE_MS = 10_000L
+const val MISSION_START_AUDIO_PAUSE_MS = 10_000L
+
+fun shouldPauseAudioOnTransition(
+    previousState: SessionState?,
+    nextState: SessionState,
+): Boolean = previousState == SessionState.RINGING && nextState == SessionState.MISSION
 
 const val BEEP_SAMPLE_RATE_HZ = 44_100
 const val BEEP_FREQUENCY_HZ = 880.0

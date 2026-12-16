@@ -78,6 +78,12 @@ class RiseupAccessibilityService : AccessibilityService() {
             return
         }
 
+        if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            event.packageName?.toString() == packageName
+        ) {
+            overlayController?.onMainActivityInFront()
+        }
+
         val sessionState = AppContainer.sessionRepository.session.value.state
         if (!isEnforcedSessionState(sessionState)) {
             overlayController?.dismiss()
@@ -87,8 +93,9 @@ class RiseupAccessibilityService : AccessibilityService() {
         val env = currentEnvironment()
         val callActive = currentCallActive()
         val coordinator = AppContainer.shieldCoordinator
+        val ownInFront = isOwnPackageInFront()
 
-        val candidates = collectWindowPackageClasses(event)
+        val candidates = collectWindowPackageClasses(event, ownInFront)
         for ((pkg, cls) in candidates) {
             val verdict = coordinator.evaluateWindow(
                 pkg = pkg,
@@ -104,11 +111,14 @@ class RiseupAccessibilityService : AccessibilityService() {
             }
             val threat = ShieldPolicy.classifyThreat(pkg, cls, verdict)
             if (threat != ShieldThreatAction.NONE) {
-                enforceThreatAction(pkg, threat)
+                if (ownInFront && threat == ShieldThreatAction.BRING_RISEUP_TO_FRONT) {
+                    continue
+                }
+                enforceThreatAction(pkg, cls, threat, ownInFront)
                 return
             }
         }
-        if (isOwnPackageInFront()) {
+        if (ownInFront) {
             overlayController?.onMainActivityInFront()
         }
     }
@@ -171,25 +181,40 @@ class RiseupAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun collectWindowPackageClasses(event: AccessibilityEvent): List<Pair<String?, String?>> {
+    private fun collectWindowPackageClasses(
+        event: AccessibilityEvent,
+        ownInFront: Boolean,
+    ): List<Pair<String?, String?>> {
         val list = mutableListOf<Pair<String?, String?>>()
-        val eventPkg = event.packageName?.toString()
-        val eventCls = event.className?.toString()
-        if (!eventPkg.isNullOrBlank() || !eventCls.isNullOrBlank()) {
-            list += eventPkg to eventCls
-        }
         val activeWindows: List<AccessibilityWindowInfo> = runCatching { windows }.getOrDefault(emptyList())
         for (window in activeWindows) {
+            val windowType = window.type
+            if (windowType == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY ||
+                windowType == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+            ) {
+                continue
+            }
+            val isFocusedOrActive = window.isFocused || window.isActive
             val root = runCatching { window.root }.getOrNull()
             if (root != null) {
                 try {
                     val pkg = root.packageName?.toString()
                     val cls = root.className?.toString()
-                    if (!pkg.isNullOrBlank() || !cls.isNullOrBlank()) {
+                    if (shouldInspectShieldWindow(windowType, isFocusedOrActive, pkg, cls)) {
                         list += pkg to cls
                     }
                 } finally {
                     recycleCompat(root)
+                }
+            }
+        }
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            val eventPkg = event.packageName?.toString()
+            val eventCls = event.className?.toString()
+            if (!eventPkg.isNullOrBlank() || !eventCls.isNullOrBlank()) {
+                val explicitThreat = isExplicitSystemThreatClass(eventCls)
+                if (explicitThreat || !ownInFront) {
+                    list += eventPkg to eventCls
                 }
             }
         }
@@ -215,14 +240,23 @@ class RiseupAccessibilityService : AccessibilityService() {
         activeInstance = this
     }
 
-    private fun enforceThreatAction(pkg: String?, threat: ShieldThreatAction) {
-        overlayController?.onBlock()
+    private fun enforceThreatAction(
+        pkg: String?,
+        cls: String?,
+        threat: ShieldThreatAction,
+        ownInFront: Boolean,
+    ) {
         val now = System.currentTimeMillis()
         if ((now - lastInterventionAtMs) < INTERVENTION_COOLDOWN_MS) return
         lastInterventionAtMs = now
 
+        if (!ownInFront || threat != ShieldThreatAction.BRING_RISEUP_TO_FRONT) {
+            overlayController?.onBlock()
+        }
+
         val logPkg = pkg?.takeIf { it.isNotBlank() } ?: "unknown"
-        AppLog.log("W", SHIELD_SERVICE_TAG, "shield blocked pkg=$logPkg")
+        val logCls = cls?.takeIf { it.isNotBlank() } ?: "unknown"
+        AppLog.log("W", SHIELD_SERVICE_TAG, "shield blocked pkg=$logPkg cls=$logCls")
 
         when (threat) {
             ShieldThreatAction.NONE -> Unit
@@ -274,6 +308,7 @@ class RiseupAccessibilityService : AccessibilityService() {
     private fun isOwnPackageInFront(): Boolean {
         val activeWindows = runCatching { windows }.getOrDefault(emptyList())
         for (window in activeWindows) {
+            if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
             if (!window.isFocused && !window.isActive) continue
             val root = runCatching { window.root }.getOrNull()
             if (root != null) {
@@ -365,7 +400,7 @@ class RiseupAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val SHIELD_SERVICE_TAG = "ShieldService"
-        private const val INTERVENTION_COOLDOWN_MS = 150L
+        private const val INTERVENTION_COOLDOWN_MS = 350L
         private const val PACKAGE_CACHE_TTL_MS = 30_000L
         private const val RELAUNCH_VERIFY_DELAY_MS = 400L
         private const val GLOBAL_ACTION_STEP_DELAY_MS = 80L

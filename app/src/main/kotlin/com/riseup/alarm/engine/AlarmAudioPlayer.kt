@@ -42,6 +42,8 @@ class AlarmAudioPlayer(
 
     private val lock = Any()
     private var isStarted = false
+    private var isPaused = false
+    private var lastVolumeLevel = RAMP_START_VOLUME
     private var mediaPlayer: MediaPlayer? = null
     private var audioTrack: AudioTrack? = null
     private var focusRequest: AudioFocusRequest? = null
@@ -52,6 +54,7 @@ class AlarmAudioPlayer(
         synchronized(lock) {
             if (isStarted) return
             isStarted = true
+            isPaused = false
         }
 
         requestAlarmAudioFocus()
@@ -90,6 +93,66 @@ class AlarmAudioPlayer(
         }
     }
 
+    fun pause() {
+        val player: MediaPlayer?
+        val track: AudioTrack?
+        val vib: Vibrator?
+        synchronized(lock) {
+            if (!isStarted || isPaused) return
+            isPaused = true
+            player = mediaPlayer
+            track = audioTrack
+            vib = vibrator
+            vibrator = null
+        }
+        runCatching {
+            if (player != null && player.isPlaying) {
+                player.pause()
+            }
+        }
+        runCatching { track?.pause() }
+        runCatching { vib?.cancel() }
+        AppLog.log("I", AUDIO_TAG, "audio paused for mission start")
+    }
+
+    fun resume(alarm: Alarm) {
+        val player: MediaPlayer?
+        val track: AudioTrack?
+        val vol: Float
+        synchronized(lock) {
+            if (!isStarted || !isPaused) return
+            isPaused = false
+            player = mediaPlayer
+            track = audioTrack
+            vol = lastVolumeLevel
+        }
+        ensureStreamAlarmAtMax()
+        var resumed = false
+        if (player != null) {
+            resumed = runCatching {
+                player.setVolume(vol, vol)
+                player.start()
+                true
+            }.getOrDefault(false)
+        } else if (track != null) {
+            resumed = runCatching {
+                track.setVolume(vol)
+                track.play()
+                true
+            }.getOrDefault(false)
+        }
+        if (resumed) {
+            if (alarm.vibrate) {
+                startVibration()
+            }
+            AppLog.log("I", AUDIO_TAG, "audio resumed after mission pause")
+        } else {
+            AppLog.log("W", AUDIO_TAG, "audio resume fallback restarting")
+            stop()
+            start(alarm)
+        }
+    }
+
     fun stop() {
         val playerToRelease: MediaPlayer?
         val trackToRelease: AudioTrack?
@@ -102,6 +165,7 @@ class AlarmAudioPlayer(
                 return
             }
             isStarted = false
+            isPaused = false
             jobToCancel = rampJob
             rampJob = null
             playerToRelease = mediaPlayer
@@ -144,6 +208,9 @@ class AlarmAudioPlayer(
     }
 
     fun enforceMaxAlarmVolume(throttle: VolumeLogThrottle) {
+        synchronized(lock) {
+            if (isPaused) return
+        }
         val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
         val currentVol = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
         if (currentVol < maxVol) {
@@ -302,10 +369,14 @@ class AlarmAudioPlayer(
     private fun applyCurrentVolume(level: Float) {
         val player: MediaPlayer?
         val track: AudioTrack?
+        val paused: Boolean
         synchronized(lock) {
+            lastVolumeLevel = level
+            paused = isPaused
             player = mediaPlayer
             track = audioTrack
         }
+        if (paused) return
         if (player != null) {
             runCatching { player.setVolume(level, level) }
         }

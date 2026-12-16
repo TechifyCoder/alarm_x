@@ -175,3 +175,29 @@ object ShieldPolicy {
             clsLower.contains("statusbar") ||
             clsLower.contains("quicksettings")
 }
+
+fun isExplicitSystemThreatClass(cls: String?): Boolean {
+    val clsLower = cls?.trim()?.lowercase(Locale.US).orEmpty()
+    if (clsLower.isEmpty()) return false
+    return clsLower.contains("notificationshade") ||
+        clsLower.contains("quicksettings") ||
+        clsLower.contains("globalactions") ||
+        clsLower.contains("recents") ||
+        clsLower.contains("overview")
+}
+
+fun shouldInspectShieldWindow(
+    windowType: Int,
+    isFocusedOrActive: Boolean,
+    pkg: String?,
+    cls: String?,
+): Boolean {
+    if (pkg.isNullOrBlank() && cls.isNullOrBlank()) return false
+    return when (windowType) {
+        // Application windows (TYPE_APPLICATION = 1): ignore cached/background launchers like miui.home.
+        1 -> isFocusedOrActive
+        // System windows (TYPE_SYSTEM = 3): ignore permanent idle StatusBar/NavigationBar unless focused or explicit threat.
+        3 -> isFocusedOrActive || isExplicitSystemThreatClass(cls)
+        else -> isFocusedOrActive
+    }
+}
