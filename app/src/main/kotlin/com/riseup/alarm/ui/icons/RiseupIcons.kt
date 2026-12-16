@@ -1,0 +1,97 @@
+package com.riseup.alarm.ui.icons
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+private val IconSize = 24.dp
+private val IconStrokeWidth = 1.8.dp
+
+/** Rounded-outline alarm clock icon drawn directly in Compose. */
+@Composable
+fun AlarmOutlineIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(IconSize)) {
+        val strokeWidth = IconStrokeWidth.toPx()
+        val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val center = Offset(size.width / 2f, size.height * 0.54f)
+        val radius = size.minDimension * 0.34f
+
+        drawCircle(color = tint, radius = radius, center = center, style = stroke)
+
+        drawLine(
+            color = tint,
+            start = Offset(size.width * 0.16f, size.height * 0.24f),
+            end = Offset(size.width * 0.30f, size.height * 0.14f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = tint,
+            start = Offset(size.width * 0.84f, size.height * 0.24f),
+            end = Offset(size.width * 0.70f, size.height * 0.14f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+
+        drawLine(
+            color = tint,
+            start = center,
+            end = Offset(center.x, center.y - radius * 0.56f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = tint,
+            start = center,
+            end = Offset(center.x + radius * 0.42f, center.y + radius * 0.22f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/** Rounded-outline settings gear icon drawn directly in Compose. */
+@Composable
+fun SettingsOutlineIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(IconSize)) {
+        val strokeWidth = IconStrokeWidth.toPx()
+        val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val innerRadius = size.minDimension * 0.14f
+        val ringRadius = size.minDimension * 0.29f
+        val spokeStart = size.minDimension * 0.31f
+        val spokeEnd = size.minDimension * 0.42f
+
+        drawCircle(color = tint, radius = innerRadius, center = center, style = stroke)
+        drawCircle(color = tint, radius = ringRadius, center = center, style = stroke)
+
+        for (index in 0 until 8) {
+            val angle = index * (PI / 4.0)
+            val cosA = cos(angle).toFloat()
+            val sinA = sin(angle).toFloat()
+            drawLine(
+                color = tint,
+                start = Offset(center.x + cosA * spokeStart, center.y + sinA * spokeStart),
+                end = Offset(center.x + cosA * spokeEnd, center.y + sinA * spokeEnd),
+                strokeWidth = strokeWidth,
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+}

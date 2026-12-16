@@ -1,0 +1,177 @@
+package com.riseup.alarm.ui.navigation
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.ui.NavDisplay
+import com.riseup.alarm.R
+import com.riseup.alarm.ui.icons.AlarmOutlineIcon
+import com.riseup.alarm.ui.icons.SettingsOutlineIcon
+import com.riseup.alarm.ui.screens.PlaceholderScreen
+import com.riseup.alarm.ui.theme.RiseupSpacing
+import com.riseup.alarm.ui.theme.RiseupThemeTokens
+
+@Composable
+fun RiseupNavigation(
+    startRoute: NavKey = HomeRoute,
+) {
+    val colors = RiseupThemeTokens.colors
+    val backStack = rememberNavBackStack(startRoute)
+    val currentRoute = backStack.lastOrNull()
+    val showBottomBar = currentRoute == HomeRoute || currentRoute == SettingsRoute
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = colors.background,
+        bottomBar = {
+            if (showBottomBar) {
+                RiseupBottomBar(
+                    currentRoute = currentRoute,
+                    onSelectTab = { tab ->
+                        if (currentRoute != tab.route) {
+                            when (tab) {
+                                RiseupTab.Alarms -> {
+                                    backStack.clear()
+                                    backStack.add(HomeRoute)
+                                }
+                                RiseupTab.Settings -> {
+                                    if (backStack.firstOrNull() != HomeRoute) {
+                                        backStack.clear()
+                                        backStack.add(HomeRoute)
+                                    }
+                                    backStack.removeAll { it == SettingsRoute }
+                                    backStack.add(SettingsRoute)
+                                }
+                            }
+                        }
+                    },
+                )
+            }
+        },
+    ) { innerPadding ->
+        NavDisplay(
+            backStack = backStack,
+            onBack = {
+                if (backStack.size > 1) {
+                    backStack.removeLastOrNull()
+                }
+            },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            entryProvider = entryProvider {
+                entry<OnboardingRoute> {
+                    PlaceholderScreen(title = stringResource(R.string.onboarding_title))
+                }
+                entry<HomeRoute> {
+                    PlaceholderScreen(title = stringResource(R.string.title_home))
+                }
+                entry<EditRoute> { key ->
+                    val titleRes = if (key.alarmId.isNullOrBlank()) {
+                        R.string.title_new_alarm
+                    } else {
+                        R.string.title_edit_alarm
+                    }
+                    PlaceholderScreen(title = stringResource(titleRes))
+                }
+                entry<SettingsRoute> {
+                    PlaceholderScreen(title = stringResource(R.string.title_settings))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun RiseupBottomBar(
+    currentRoute: NavKey?,
+    onSelectTab: (RiseupTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = RiseupThemeTokens.colors
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = colors.surface,
+    ) {
+        Column(modifier = Modifier.navigationBarsPadding()) {
+            HorizontalDivider(thickness = 1.dp, color = colors.outline)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup()
+                    .padding(horizontal = RiseupSpacing.Space16, vertical = RiseupSpacing.Space8),
+                horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
+            ) {
+                RiseupTab.entries.forEach { tab ->
+                    val selected = currentRoute == tab.route
+                    val label = stringResource(tab.labelRes)
+                    val iconTint = if (selected) colors.onAccent else colors.textMuted
+                    val labelColor = if (selected) colors.textPrimary else colors.textMuted
+                    val indicatorColor = if (selected) colors.accent else colors.surface
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 56.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .selectable(
+                                selected = selected,
+                                onClick = { onSelectTab(tab) },
+                                role = Role.Tab,
+                            )
+                            .padding(vertical = RiseupSpacing.Space8, horizontal = RiseupSpacing.Space8),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space4),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(MaterialTheme.shapes.small)
+                                .background(indicatorColor)
+                                .padding(
+                                    horizontal = RiseupSpacing.Space16,
+                                    vertical = RiseupSpacing.Space4,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            when (tab) {
+                                RiseupTab.Alarms -> AlarmOutlineIcon(tint = iconTint)
+                                RiseupTab.Settings -> SettingsOutlineIcon(tint = iconTint)
+                            }
+                        }
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = labelColor,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

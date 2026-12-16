@@ -1,0 +1,33 @@
+package com.riseup.alarm.ui.navigation
+
+import androidx.annotation.StringRes
+import androidx.navigation3.runtime.NavKey
+import com.riseup.alarm.R
+import kotlinx.serialization.Serializable
+
+object RiseupRoutes {
+    const val ONBOARDING = "onboarding"
+    const val HOME = "home"
+    const val EDIT = "edit/{alarmId?}"
+    const val SETTINGS = "settings"
+}
+
+@Serializable
+data object OnboardingRoute : NavKey
+
+@Serializable
+data object HomeRoute : NavKey
+
+@Serializable
+data class EditRoute(val alarmId: String? = null) : NavKey
+
+@Serializable
+data object SettingsRoute : NavKey
+
+enum class RiseupTab(
+    val route: NavKey,
+    @param:StringRes val labelRes: Int,
+) {
+    Alarms(route = HomeRoute, labelRes = R.string.nav_alarms),
+    Settings(route = SettingsRoute, labelRes = R.string.nav_settings),
+}
