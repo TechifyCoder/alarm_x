@@ -37,6 +37,7 @@ import com.riseup.alarm.ui.home.HomeScreen
 import com.riseup.alarm.ui.icons.AlarmOutlineIcon
 import com.riseup.alarm.ui.icons.SettingsOutlineIcon
 import com.riseup.alarm.ui.screens.PlaceholderScreen
+import com.riseup.alarm.ui.settings.DiagnosticsScreen
 import com.riseup.alarm.ui.settings.SettingsScreen
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
@@ -114,7 +115,18 @@ fun RiseupNavigation(
                     )
                 }
                 entry<SettingsRoute> {
-                    SettingsScreen()
+                    SettingsScreen(
+                        onOpenDiagnostics = { backStack.add(DiagnosticsRoute) },
+                    )
+                }
+                entry<DiagnosticsRoute> {
+                    DiagnosticsScreen(
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeLastOrNull()
+                            }
+                        },
+                    )
                 }
             },
         )

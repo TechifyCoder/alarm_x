@@ -10,6 +10,7 @@ object RiseupRoutes {
     const val HOME = "home"
     const val EDIT = "edit/{alarmId?}"
     const val SETTINGS = "settings"
+    const val DIAGNOSTICS = "diagnostics"
 }
 
 @Serializable
@@ -23,6 +24,9 @@ data class EditRoute(val alarmId: String? = null) : NavKey
 
 @Serializable
 data object SettingsRoute : NavKey
+
+@Serializable
+data object DiagnosticsRoute : NavKey
 
 enum class RiseupTab(
     val route: NavKey,

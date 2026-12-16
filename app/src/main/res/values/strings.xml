@@ -103,4 +103,12 @@
     <string name="error_mission_param">A mission setting is out of range.</string>
     <string name="error_save_blocked">Alarm cannot be saved right now.</string>
     <string name="mission_empty_hint">No missions added yet.</string>
+
+    <string name="settings_version_label">Version</string>
+    <string name="section_developer">Developer</string>
+    <string name="title_diagnostics">Diagnostics</string>
+    <string name="action_copy_logs">Copy last 200 lines</string>
+    <string name="action_clear_log">Clear log</string>
+    <string name="diagnostics_empty">No log entries yet.</string>
+    <string name="diagnostics_copied">Copied.</string>
 </resources>
