@@ -21,7 +21,11 @@ sealed interface SessionEvent {
     data class MissionDone(val isLast: Boolean, val now: Long = 0L) : SessionEvent
     data class MissionTimeoutReset(val now: Long) : SessionEvent
     data class StartPrep(val prepEndsAt: Long) : SessionEvent
-    data class StartMonitor(val monitorEndsAt: Long) : SessionEvent
+    data class StartMonitor(
+        val monitorEndsAt: Long,
+        val mode: MonitorMode = MonitorMode.SCREEN,
+    ) : SessionEvent
+    data class SetMonitorMode(val mode: MonitorMode) : SessionEvent
     data class Relapse(val now: Long) : SessionEvent
     data object MonitorDone : SessionEvent
     data object Finish : SessionEvent
@@ -45,6 +49,7 @@ sealed interface SessionEvent {
             is MissionTimeoutReset -> "MissionTimeoutReset"
             is StartPrep -> "StartPrep"
             is StartMonitor -> "StartMonitor"
+            is SetMonitorMode -> "SetMonitorMode"
             is Relapse -> "Relapse"
             MonitorDone -> "MonitorDone"
             Finish -> "Finish"
@@ -92,6 +97,7 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
                     missionProgressJson = "",
                     prepEndsAt = 0L,
                     monitorEndsAt = 0L,
+                    monitorMode = MonitorMode.SCREEN,
                     relapseCount = 0,
                     snoozeCount = 0,
                     snoozeUntil = 0L,
@@ -198,10 +204,18 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
                     current.copy(
                         state = SessionState.MONITORING,
                         monitorEndsAt = event.monitorEndsAt,
+                        monitorMode = event.mode,
                         wakeWaitEndsAt = 0L,
                         wakeCheckDeadline = 0L,
                     ),
                 )
+            } else {
+                SessionReduction.Rejected(ERROR_ILLEGAL_TRANSITION)
+            }
+
+        is SessionEvent.SetMonitorMode ->
+            if (state == SessionState.MONITORING) {
+                SessionReduction.Ok(current.copy(monitorMode = event.mode))
             } else {
                 SessionReduction.Rejected(ERROR_ILLEGAL_TRANSITION)
             }
@@ -239,6 +253,7 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
                         missionProgressJson = "",
                         prepEndsAt = 0L,
                         monitorEndsAt = 0L,
+                        monitorMode = MonitorMode.SCREEN,
                         wakeWaitEndsAt = 0L,
                         wakeCheckDeadline = 0L,
                     ),
@@ -362,6 +377,7 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
                         missionProgressJson = "",
                         prepEndsAt = 0L,
                         monitorEndsAt = 0L,
+                        monitorMode = MonitorMode.SCREEN,
                         wakeWaitEndsAt = 0L,
                         wakeCheckDeadline = 0L,
                     ),

@@ -1,8 +1,12 @@
 package com.riseup.alarm
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.os.PowerManager
+import androidx.core.content.ContextCompat
 import androidx.room.Room
 import com.riseup.alarm.data.AlarmRepository
 import com.riseup.alarm.data.RiseupDatabase
@@ -45,6 +49,10 @@ import com.riseup.alarm.shield.InteractionClock
 import com.riseup.alarm.shield.RiseupAccessibilityService
 import com.riseup.alarm.shield.isAudioCallModeActive
 import com.riseup.alarm.shield.ShieldCoordinator
+import com.riseup.alarm.session.MonitorMode
+import com.riseup.alarm.session.SessionEvent
+import com.riseup.alarm.timelapse.LOG_CAMERA_UNAVAILABLE
+import com.riseup.alarm.timelapse.TimelapseRuntime
 import com.riseup.alarm.engine.riseupAlarmMetaDataStore
 import com.riseup.alarm.reliability.AndroidReliabilitySignalReader
 import com.riseup.alarm.reliability.ReliabilityChecker
@@ -231,6 +239,25 @@ object AppContainer {
             startRingingService = { alarmId -> AlarmRingingService.start(appContext, alarmId) },
             onMonitorEnteredHook = { now, alarmId ->
                 wakeupCheckCoordinator.onMonitorStarted(now, alarmId)
+                val alarm = if (alarmId > 0L) alarmRepository.getById(alarmId) else null
+                if (alarm?.timelapseEnabled == true) {
+                    val hasCamPerm = ContextCompat.checkSelfPermission(
+                        appContext,
+                        Manifest.permission.CAMERA,
+                    ) == PackageManager.PERMISSION_GRANTED
+                    val camManager = appContext.getSystemService(Context.CAMERA_SERVICE) as? CameraManager
+                    val hasCamHw = runCatching { camManager?.cameraIdList?.isNotEmpty() == true }.getOrDefault(false)
+                    if (hasCamPerm && hasCamHw) {
+                        sessionRepository.apply(SessionEvent.SetMonitorMode(MonitorMode.STAND))
+                        TimelapseRuntime.beginAlarmStandSetup("tl_$now")
+                    } else {
+                        AppLog.log("E", "Timelapse", LOG_CAMERA_UNAVAILABLE)
+                        TimelapseRuntime.markCameraFallbackVisible(true)
+                        sessionRepository.apply(SessionEvent.SetMonitorMode(MonitorMode.SCREEN))
+                    }
+                } else {
+                    TimelapseRuntime.markCameraFallbackVisible(false)
+                }
             },
             onRelapseOrEndHook = {
                 wakeupCheckCoordinator.onRelapseOrMonitorEnd()

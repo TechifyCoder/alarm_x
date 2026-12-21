@@ -27,6 +27,8 @@ import com.riseup.alarm.engine.EXTRA_OPEN_TURN_OFF_SHEET
 import com.riseup.alarm.engine.WakeWaitUiActionBus
 import com.riseup.alarm.engine.shouldKeepRinging
 import com.riseup.alarm.session.SessionState
+import com.riseup.alarm.timelapse.EXTRA_OPEN_STUDY_STAND
+import com.riseup.alarm.timelapse.TimelapseRuntime
 import com.riseup.alarm.ui.navigation.RiseupNavigation
 import com.riseup.alarm.ui.theme.RiseupTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -48,6 +50,9 @@ class MainActivity : ComponentActivity() {
     }
     if (intent?.getBooleanExtra(EXTRA_OPEN_TURN_OFF_SHEET, false) == true) {
       WakeWaitUiActionBus.requestOpenTurnOffSheet()
+    }
+    if (intent?.getBooleanExtra(EXTRA_OPEN_STUDY_STAND, false) == true) {
+      TimelapseRuntime.requestOpenStudyStand()
     }
 
     lifecycleScope.launch {
@@ -93,6 +98,9 @@ class MainActivity : ComponentActivity() {
     }
     if (intent.getBooleanExtra(EXTRA_OPEN_TURN_OFF_SHEET, false)) {
       WakeWaitUiActionBus.requestOpenTurnOffSheet()
+    }
+    if (intent.getBooleanExtra(EXTRA_OPEN_STUDY_STAND, false)) {
+      TimelapseRuntime.requestOpenStudyStand()
     }
     refreshSessionState()
   }

@@ -26,6 +26,8 @@ data class UserSettings(
     val emergencyUsedThisMonth: Int = 0,
     val emergencyMonthKey: String = "",
     val reduceMotion: Boolean = false,
+    val timelapseIntervalSec: Int = SettingsStore.DEFAULT_TIMELAPSE_INTERVAL_SEC,
+    val timelapseFrameSize: Int = SettingsStore.DEFAULT_TIMELAPSE_FRAME_SIZE,
 )
 
 class SettingsStore(
@@ -44,6 +46,11 @@ class SettingsStore(
             emergencyUsedThisMonth = (prefs[KEY_EMERGENCY_USED_THIS_MONTH] ?: 0).coerceAtLeast(0),
             emergencyMonthKey = prefs[KEY_EMERGENCY_MONTH_KEY].orEmpty(),
             reduceMotion = prefs[KEY_REDUCE_MOTION] ?: false,
+            timelapseIntervalSec = (prefs[KEY_TIMELAPSE_INTERVAL_SEC] ?: DEFAULT_TIMELAPSE_INTERVAL_SEC)
+                .coerceIn(MIN_TIMELAPSE_INTERVAL_SEC, MAX_TIMELAPSE_INTERVAL_SEC),
+            timelapseFrameSize = normalizeTimelapseFrameSize(
+                prefs[KEY_TIMELAPSE_FRAME_SIZE] ?: DEFAULT_TIMELAPSE_FRAME_SIZE,
+            ),
         )
     }
 
@@ -85,6 +92,20 @@ class SettingsStore(
         }
     }
 
+    suspend fun setTimelapseIntervalSec(seconds: Int) {
+        val clamped = seconds.coerceIn(MIN_TIMELAPSE_INTERVAL_SEC, MAX_TIMELAPSE_INTERVAL_SEC)
+        dataStore.edit { prefs ->
+            prefs[KEY_TIMELAPSE_INTERVAL_SEC] = clamped
+        }
+    }
+
+    suspend fun setTimelapseFrameSize(longSide: Int) {
+        val normalized = normalizeTimelapseFrameSize(longSide)
+        dataStore.edit { prefs ->
+            prefs[KEY_TIMELAPSE_FRAME_SIZE] = normalized
+        }
+    }
+
     suspend fun syncEmergencyMonth(currentMonthKey: String): UserSettings {
         var latest = UserSettings()
         dataStore.edit { prefs ->
@@ -110,6 +131,11 @@ class SettingsStore(
                 emergencyUsedThisMonth = used,
                 emergencyMonthKey = currentMonthKey,
                 reduceMotion = prefs[KEY_REDUCE_MOTION] ?: false,
+                timelapseIntervalSec = (prefs[KEY_TIMELAPSE_INTERVAL_SEC] ?: DEFAULT_TIMELAPSE_INTERVAL_SEC)
+                    .coerceIn(MIN_TIMELAPSE_INTERVAL_SEC, MAX_TIMELAPSE_INTERVAL_SEC),
+                timelapseFrameSize = normalizeTimelapseFrameSize(
+                    prefs[KEY_TIMELAPSE_FRAME_SIZE] ?: DEFAULT_TIMELAPSE_FRAME_SIZE,
+                ),
             )
         }
         return latest
@@ -148,6 +174,16 @@ class SettingsStore(
         const val MIN_EMERGENCY_PASSES = 0
         const val MAX_EMERGENCY_PASSES = 5
 
+        const val DEFAULT_TIMELAPSE_INTERVAL_SEC = 2
+        const val MIN_TIMELAPSE_INTERVAL_SEC = 2
+        const val MAX_TIMELAPSE_INTERVAL_SEC = 5
+        const val FRAME_SIZE_640 = 640
+        const val FRAME_SIZE_960 = 960
+        const val DEFAULT_TIMELAPSE_FRAME_SIZE = FRAME_SIZE_960
+
+        fun normalizeTimelapseFrameSize(value: Int): Int =
+            if (value == FRAME_SIZE_640) FRAME_SIZE_640 else FRAME_SIZE_960
+
         private val KEY_ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         private val KEY_AMOLED_BLACK = booleanPreferencesKey("amoled_black")
         private val KEY_HEIGHT_CM = intPreferencesKey("height_cm")
@@ -156,5 +192,7 @@ class SettingsStore(
         private val KEY_EMERGENCY_USED_THIS_MONTH = intPreferencesKey("emergency_used_this_month")
         private val KEY_EMERGENCY_MONTH_KEY = stringPreferencesKey("emergency_month_key")
         private val KEY_REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
+        private val KEY_TIMELAPSE_INTERVAL_SEC = intPreferencesKey("timelapse_interval_sec")
+        private val KEY_TIMELAPSE_FRAME_SIZE = intPreferencesKey("timelapse_frame_size")
     }
 }

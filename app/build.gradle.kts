@@ -12,8 +12,8 @@ android {
     applicationId = "com.riseup.alarm"
     minSdk = 26
     targetSdk = 36
-    versionCode = 31
-    versionName = "0.2.9"
+    versionCode = 32
+    versionName = "0.2.10"
   }
 
   buildTypes {
@@ -96,4 +96,11 @@ dependencies {
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.androidx.work.runtime.ktx)
+
+  // CameraX timelapse (no ML libraries)
+  implementation(libs.androidx.camera.core)
+  implementation(libs.androidx.camera.camera2)
+  implementation(libs.androidx.camera.lifecycle)
+  implementation(libs.androidx.camera.view)
+  implementation(libs.androidx.lifecycle.service)
 }

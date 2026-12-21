@@ -34,6 +34,12 @@ enum class RingReason {
 }
 
 @Serializable
+enum class MonitorMode {
+    SCREEN,
+    STAND,
+}
+
+@Serializable
 data class AlarmSession(
     val alarmId: Long = 0L,
     val state: SessionState = SessionState.IDLE,
@@ -45,6 +51,7 @@ data class AlarmSession(
     val missionProgressJson: String = "",
     val prepEndsAt: Long = 0L,
     val monitorEndsAt: Long = 0L,
+    val monitorMode: MonitorMode = MonitorMode.SCREEN,
     val relapseCount: Int = 0,
     val snoozeCount: Int = 0,
     val snoozeUntil: Long = 0L,

@@ -24,6 +24,8 @@ object RiseupRoutes {
     const val WAKEUP_CHECK = "wakeup_check"
     const val WAKE_WAIT = "wake_wait"
     const val WAKE_CHECK_PROMPT = "wake_check_prompt"
+    const val TIMELAPSE_SETUP = "timelapse_setup"
+    const val STUDY_STAND = "study_stand"
 }
 
 @Serializable
@@ -79,6 +81,12 @@ data object WakeWaitRoute : NavKey
 
 @Serializable
 data object WakeCheckPromptRoute : NavKey
+
+@Serializable
+data object TimelapseSetupRoute : NavKey
+
+@Serializable
+data object StudyStandRoute : NavKey
 
 enum class RiseupTab(
     val route: NavKey,

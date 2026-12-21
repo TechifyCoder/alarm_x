@@ -82,6 +82,7 @@ fun SettingsScreen(
     onOpenDiagnostics: () -> Unit = {},
     onOpenSensorLab: () -> Unit = {},
     onOpenReliability: () -> Unit = {},
+    onOpenTimelapseTest: () -> Unit = {},
 ) {
     val colors = RiseupThemeTokens.colors
     val context = LocalContext.current
@@ -531,6 +532,132 @@ fun SettingsScreen(
             shape = MaterialTheme.shapes.medium,
             border = BorderStroke(width = 1.dp, color = colors.outline),
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = RiseupSpacing.Space16, vertical = RiseupSpacing.Space12),
+                verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_timelapse_interval_label),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.textPrimary,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = RiseupSpacing.Space12),
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space4),
+                    ) {
+                        val interval = userSettings.timelapseIntervalSec
+                        IconButton(
+                            onClick = {
+                                heightScope.launch {
+                                    AppContainer.settingsStore.setTimelapseIntervalSec(interval - 1)
+                                }
+                            },
+                            enabled = interval > SettingsStore.MIN_TIMELAPSE_INTERVAL_SEC,
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                        ) {
+                            MinusOutlineIcon(
+                                tint = if (interval > SettingsStore.MIN_TIMELAPSE_INTERVAL_SEC) {
+                                    colors.textPrimary
+                                } else {
+                                    colors.textMuted
+                                },
+                            )
+                        }
+                        Text(
+                            text = interval.toString(),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = colors.textPrimary,
+                        )
+                        IconButton(
+                            onClick = {
+                                heightScope.launch {
+                                    AppContainer.settingsStore.setTimelapseIntervalSec(interval + 1)
+                                }
+                            },
+                            enabled = interval < SettingsStore.MAX_TIMELAPSE_INTERVAL_SEC,
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                        ) {
+                            PlusOutlineIcon(
+                                tint = if (interval < SettingsStore.MAX_TIMELAPSE_INTERVAL_SEC) {
+                                    colors.textPrimary
+                                } else {
+                                    colors.textMuted
+                                },
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_timelapse_frame_size_label),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.textPrimary,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = RiseupSpacing.Space12),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8)) {
+                        listOf(
+                            SettingsStore.FRAME_SIZE_640,
+                            SettingsStore.FRAME_SIZE_960,
+                        ).forEach { sizeOption ->
+                            val selected = userSettings.timelapseFrameSize == sizeOption
+                            Surface(
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .clip(MaterialTheme.shapes.small)
+                                    .clickable {
+                                        heightScope.launch {
+                                            AppContainer.settingsStore.setTimelapseFrameSize(sizeOption)
+                                        }
+                                    },
+                                color = if (selected) colors.accent else colors.surfaceHigh,
+                                shape = MaterialTheme.shapes.small,
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = if (selected) colors.accent else colors.outline,
+                                ),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = RiseupSpacing.Space12),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = sizeOption.toString(),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (selected) colors.onAccent else colors.textPrimary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = colors.surface,
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(width = 1.dp, color = colors.outline),
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -909,6 +1036,23 @@ fun SettingsScreen(
                     }
                     DebugDeveloperExtras()
                     WakeWaitDeveloperControls()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(onClick = onOpenTimelapseTest)
+                            .padding(vertical = RiseupSpacing.Space8),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.developer_timelapse_1min_test),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textPrimary,
+                        )
+                        ChevronRightOutlineIcon(tint = colors.textMuted)
+                    }
                 }
             }
         }

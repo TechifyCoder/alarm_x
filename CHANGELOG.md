@@ -2,6 +2,24 @@
 
 All notable changes to Riseup are documented here and kept in sync with `app/src/main/assets/version_history.json`. See [docs/RELEASE_NOTES_RULE.md](docs/RELEASE_NOTES_RULE.md).
 
+## [0.2.10] - 2026-12-21
+### Added
+- [verified] Added CameraX 1.7.0 (camera-core, camera-camera2, camera-lifecycle, camera-view) and lifecycle-service 2.10.0 dependencies plus CAMERA and FOREGROUND_SERVICE_CAMERA permissions.
+- [verified] Added MonitorMode (SCREEN/STAND), SetMonitorMode event, and SettingsStore timelapseIntervalSec (2-5 s) and timelapseFrameSize (640/960).
+- [verified] Added TimelapseLogic, TimelapseFrameEncoder (YUV_420_888 to rotated even-sized JPEG at quality 70), and TimelapseService (LifecycleService, foreground type camera, meta.json flush every 20 frames, restart-safe resume notification).
+- [verified] Added TimelapseSetupScreen (Front/Back chips, PreviewView, 300 MB storage check), StudyStandScreen (0.01 brightness, KEEP_SCREEN_ON, double-tap brighten 10 s, Stop timelapse), Settings controls, and Developer 1-minute test.
+- [verified] Added TimelapseLogicTest covering 60 s/2 s frame rate, even portrait/landscape sizing, storage/heat/battery guards, meta.json, restart safety, and MonitorMode reducer.
+
+### Changed
+- [verified] Wired MonitorCoordinator onMonitorEnteredHook in AppContainer to enter STAND mode when timelapseEnabled and camera is permitted/available, else fall back to SCREEN with E_CAMERA_UNAVAILABLE.
+- [verified] Added TimelapseSetupRoute and StudyStandRoute in RiseupRoutes/RiseupNavigation, EXTRA_OPEN_STUDY_STAND in MainActivity, and fallback banner on MonitorStatusScreen.
+
+### Fixed
+
+### Known limits
+- [verified] Some OEM phones stop camera capture when the app is killed; long sessions consume battery and heat and should stay charging.
+- [partial] On-device camera preview, 30-frame capture, swipe-from-recents restart behavior, and screen-off capture require a connected Android phone.
+
 ## [0.2.9] - 2026-12-21
 ### Added
 - [verified] Added WakeUpCheckUiLogic.kt (normalizeWakePhrase, isWakePhraseMatch, formatters, 300 ms tap guard, paste blocker, WakeWaitUiActionBus).

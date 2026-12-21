@@ -49,6 +49,7 @@ import com.riseup.alarm.session.EndReason
 import com.riseup.alarm.session.SessionEvent
 import com.riseup.alarm.session.SessionState
 import com.riseup.alarm.shield.AccessibilityInspector
+import com.riseup.alarm.timelapse.TimelapseRuntime
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
 import kotlinx.coroutines.delay
@@ -72,6 +73,7 @@ fun MonitorStatusScreen(
     val monitorPrefs by AppContainer.monitorStateStore.prefs.collectAsStateWithLifecycle(
         initialValue = MonitorPrefs(),
     )
+    val timelapseSnap by TimelapseRuntime.snapshot.collectAsStateWithLifecycle()
 
     var shieldEnabled by remember { mutableStateOf(AccessibilityInspector.isShieldEnabled(context)) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -229,6 +231,14 @@ fun MonitorStatusScreen(
                         color = colors.textMuted,
                         textAlign = TextAlign.Center,
                     )
+                    if (timelapseSnap.cameraFallbackMessageVisible) {
+                        Text(
+                            text = stringResource(R.string.timelapse_camera_fallback),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.danger,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
 

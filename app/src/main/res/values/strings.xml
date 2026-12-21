@@ -517,4 +517,25 @@
     <string name="wake_check_seconds_format">%1$d s</string>
     <string name="wake_check_confirm_button">Yes, I am up</string>
     <string name="wake_check_time_up">Time is up.</string>
+
+    <string name="notification_channel_timelapse">Study timelapse</string>
+    <string name="timelapse_notif_recording">Recording your study timelapse</string>
+    <string name="timelapse_notif_paused_hot">Timelapse paused. Phone is hot.</string>
+    <string name="timelapse_notif_paused_battery">Timelapse paused. Battery is low.</string>
+    <string name="timelapse_notif_stopped_resume">Timelapse stopped. Tap to resume.</string>
+    <string name="timelapse_camera_fallback">Camera is off. Using screen checks.</string>
+    <string name="timelapse_setup_title">Study timelapse setup</string>
+    <string name="timelapse_camera_front">Front</string>
+    <string name="timelapse_camera_back">Back</string>
+    <string name="timelapse_setup_hint">Put your phone on a stand. Point it at your desk.</string>
+    <string name="timelapse_storage_line">About 90 MB per hour. %1$s GB free.</string>
+    <string name="timelapse_storage_blocked">Not enough storage. Free up 300 MB.</string>
+    <string name="timelapse_start_button">Start timelapse</string>
+    <string name="timelapse_stand_recording">Recording timelapse</string>
+    <string name="timelapse_stand_frames">Frames: %1$d</string>
+    <string name="timelapse_stand_stop">Stop timelapse</string>
+    <string name="timelapse_camera_permission_needed">Camera permission is needed for timelapse.</string>
+    <string name="settings_timelapse_interval_label">Timelapse interval (s)</string>
+    <string name="settings_timelapse_frame_size_label">Frame size</string>
+    <string name="developer_timelapse_1min_test">Timelapse 1-minute test</string>
 </resources>
