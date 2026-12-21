@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.riseup.alarm.AppConfig
 import com.riseup.alarm.data.AUTO_DISMISS_MIN_RANGE
+import com.riseup.alarm.data.AlarmLockedException
 import com.riseup.alarm.data.AlarmRepository
 import com.riseup.alarm.data.AlarmValidationError
 import com.riseup.alarm.data.EXTRA_LOUD_AFTER_SEC_RANGE
@@ -15,10 +16,12 @@ import com.riseup.alarm.data.MAX_MUTE_COUNT_RANGE
 import com.riseup.alarm.data.MISSION_TIMEOUT_SEC_RANGE
 import com.riseup.alarm.data.MissionConfig
 import com.riseup.alarm.data.PRE_RING_LOCK_OPTIONS
+import com.riseup.alarm.data.PreRingLockDebugOverride
 import com.riseup.alarm.data.RAMP_SECONDS_RANGE
 import com.riseup.alarm.data.SNOOZE_LIMIT_RANGE
 import com.riseup.alarm.data.SNOOZE_MINUTES_RANGE
 import com.riseup.alarm.data.WAKE_UP_CHECK_WAIT_OPTIONS
+import com.riseup.alarm.data.lockedUntil
 import com.riseup.alarm.data.validateAlarm
 import com.riseup.alarm.engine.AlarmSchedulerPort
 import com.riseup.alarm.engine.ReliabilityGate
@@ -56,7 +59,11 @@ data class EditAlarmUiState(
     val validationSection: ValidationSection? = null,
     val saveBlocked: Boolean = false,
     val activeAdvancedSheet: String? = null,
+    val lockedUntilMillis: Long? = null,
+    val lockError: Boolean = false,
 ) {
+    val isLocked: Boolean
+        get() = lockedUntilMillis != null || lockError
     val hasChanges: Boolean
         get() = draft != null && initialDraft != null && draft != initialDraft
 }
@@ -74,6 +81,7 @@ class EditAlarmViewModel(
     private val clockMillis: () -> Long = System::currentTimeMillis,
     private val zoneIdProvider: () -> ZoneId = ZoneId::systemDefault,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val isLockBypassed: () -> Boolean = { PreRingLockDebugOverride.ignoreLock },
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EditAlarmUiState(isNewAlarm = alarmId == null))
@@ -99,6 +107,19 @@ class EditAlarmViewModel(
                 initialDraft = restoredInitial,
                 activeAdvancedSheet = restoredSheet,
             )
+            if (restoredDraft.id != 0L) {
+                viewModelScope.launch {
+                    val existing = withContext(ioDispatcher) { repository.getById(restoredDraft.id) }
+                    val until = if (existing != null && !isLockBypassed()) {
+                        lockedUntil(existing, clockMillis(), zoneIdProvider())
+                    } else {
+                        null
+                    }
+                    if (until != null) {
+                        _uiState.update { it.copy(lockedUntilMillis = until, activeAdvancedSheet = null) }
+                    }
+                }
+            }
         } else if (alarmId == null) {
             val draft = createDefaultDraft(clockMillis(), zoneIdProvider())
             persistDraftState(draft, draft)
@@ -120,11 +141,13 @@ class EditAlarmViewModel(
                 } else {
                     val draft = alarm.toDraft()
                     persistDraftState(draft, draft)
+                    val until = if (isLockBypassed()) null else lockedUntil(alarm, clockMillis(), zoneIdProvider())
                     _uiState.value = EditAlarmUiState(
                         isLoading = false,
                         isNewAlarm = false,
                         draft = draft,
                         initialDraft = draft,
+                        lockedUntilMillis = until,
                     )
                 }
             }
@@ -141,6 +164,7 @@ class EditAlarmViewModel(
         transform: (AlarmDraft) -> AlarmDraft,
     ) {
         _uiState.update { state ->
+            if (state.isLocked) return@update state
             val current = state.draft ?: return@update state
             val updated = transform(current)
             savedStateHandle[KEY_DRAFT_JSON] = encodeDraft(updated)
@@ -239,6 +263,7 @@ class EditAlarmViewModel(
     }
 
     fun openAdvancedSheet(sheetKey: String?) {
+        if (sheetKey != null && _uiState.value.isLocked) return
         savedStateHandle[KEY_ADVANCED_SHEET] = sheetKey
         _uiState.update { it.copy(activeAdvancedSheet = sheetKey) }
     }
@@ -358,16 +383,27 @@ class EditAlarmViewModel(
 
         viewModelScope.launch {
             try {
-                val savedId = withContext(ioDispatcher) {
+                val savedResult = withContext(ioDispatcher) {
                     if (candidateAlarm.id == 0L) {
-                        repository.insert(candidateAlarm)
+                        Result.success(repository.insert(candidateAlarm))
                     } else {
-                        repository.update(candidateAlarm)
-                        candidateAlarm.id
+                        repository.update(candidateAlarm).map { candidateAlarm.id }
                     }
                 }
-                scheduler.schedule(savedId)
-                _events.send(EditAlarmEvent.Saved)
+                val savedId = savedResult.getOrNull()
+                if (savedId != null) {
+                    scheduler.schedule(savedId)
+                    _events.send(EditAlarmEvent.Saved)
+                } else {
+                    val triggerMillis = (savedResult.exceptionOrNull() as? AlarmLockedException)?.triggerMillis
+                    _uiState.update {
+                        it.copy(
+                            lockError = true,
+                            lockedUntilMillis = triggerMillis ?: it.lockedUntilMillis,
+                            activeAdvancedSheet = null,
+                        )
+                    }
+                }
             } finally {
                 saveInProgress.set(false)
                 _uiState.update { it.copy(isSaving = false) }

@@ -108,6 +108,30 @@ internal fun ValidationBanner(
     }
 }
 
+@Composable
+internal fun LockedBanner(
+    message: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = RiseupThemeTokens.colors
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = colors.surfaceHigh,
+        shape = MaterialTheme.shapes.small,
+        border = BorderStroke(width = 1.dp, color = colors.danger),
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.textPrimary,
+            modifier = Modifier.padding(
+                horizontal = RiseupSpacing.Space16,
+                vertical = RiseupSpacing.Space12,
+            ),
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TimeSection(
@@ -115,6 +139,7 @@ internal fun TimeSection(
     useKeypadInput: Boolean,
     onToggleInputMode: () -> Unit,
     errorMessage: String?,
+    enabled: Boolean = true,
 ) {
     val colors = RiseupThemeTokens.colors
     val pickerColors = TimePickerDefaults.colors(
@@ -155,6 +180,7 @@ internal fun TimeSection(
         }
         TextButton(
             onClick = onToggleInputMode,
+            enabled = enabled,
             modifier = Modifier.defaultMinSize(minHeight = 48.dp),
             shape = MaterialTheme.shapes.small,
         ) {
@@ -178,6 +204,7 @@ internal fun RepeatSection(
     repeatDaysMask: Int,
     onToggleDay: (Int) -> Unit,
     onSelectMask: (Int) -> Unit,
+    enabled: Boolean = true,
 ) {
     val colors = RiseupThemeTokens.colors
     val dayLabels = listOf(
@@ -198,16 +225,19 @@ internal fun RepeatSection(
                 text = stringResource(R.string.repeat_weekdays),
                 selected = repeatDaysMask == WEEKDAYS_MASK,
                 onClick = { onSelectMask(WEEKDAYS_MASK) },
+                enabled = enabled,
             )
             SelectableChip(
                 text = stringResource(R.string.repeat_every_day),
                 selected = repeatDaysMask == EVERY_DAY_MASK,
                 onClick = { onSelectMask(EVERY_DAY_MASK) },
+                enabled = enabled,
             )
             SelectableChip(
                 text = stringResource(R.string.repeat_once),
                 selected = repeatDaysMask == ONCE_MASK,
                 onClick = { onSelectMask(ONCE_MASK) },
+                enabled = enabled,
             )
         }
 
@@ -221,7 +251,7 @@ internal fun RepeatSection(
                     modifier = Modifier
                         .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(MaterialTheme.shapes.small)
-                        .clickable { onToggleDay(index) },
+                        .clickable(enabled = enabled) { onToggleDay(index) },
                     color = if (selected) colors.accent else colors.surfaceHigh,
                     shape = MaterialTheme.shapes.small,
                     border = BorderStroke(
@@ -251,13 +281,14 @@ internal fun SelectableChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val colors = RiseupThemeTokens.colors
     Surface(
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick),
         color = if (selected) colors.accent else colors.surfaceHigh,
         shape = MaterialTheme.shapes.small,
         border = BorderStroke(
@@ -286,12 +317,15 @@ internal fun LabelSection(
     label: String,
     onLabelChange: (String) -> Unit,
     errorMessage: String?,
+    enabled: Boolean = true,
 ) {
     val colors = RiseupThemeTokens.colors
     SectionCard(title = stringResource(R.string.section_label)) {
         OutlinedTextField(
             value = label,
             onValueChange = onLabelChange,
+            enabled = enabled,
+            readOnly = !enabled,
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = MaterialTheme.shapes.small,
@@ -332,6 +366,7 @@ internal fun MissionsSection(
     onRemove: (Int) -> Unit,
     onAddClick: () -> Unit,
     errorMessage: String?,
+    enabled: Boolean = true,
 ) {
     val colors = RiseupThemeTokens.colors
     SectionCard(title = stringResource(R.string.section_missions)) {
@@ -345,8 +380,9 @@ internal fun MissionsSection(
             missions.forEachIndexed { index, mission ->
                 MissionRow(
                     mission = mission,
-                    canMoveUp = index > 0,
-                    canMoveDown = index < missions.lastIndex,
+                    canMoveUp = enabled && index > 0,
+                    canMoveDown = enabled && index < missions.lastIndex,
+                    canRemove = enabled,
                     onMoveUp = { onMoveUp(index) },
                     onMoveDown = { onMoveDown(index) },
                     onRemove = { onRemove(index) },
@@ -356,6 +392,7 @@ internal fun MissionsSection(
 
         OutlinedButton(
             onClick = onAddClick,
+            enabled = enabled,
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 56.dp),
@@ -380,6 +417,7 @@ private fun MissionRow(
     mission: MissionConfig,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
+    canRemove: Boolean = true,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onRemove: () -> Unit,
@@ -426,9 +464,10 @@ private fun MissionRow(
                 }
                 IconButton(
                     onClick = onRemove,
+                    enabled = canRemove,
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                 ) {
-                    TrashOutlineIcon(tint = colors.textPrimary)
+                    TrashOutlineIcon(tint = if (canRemove) colors.textPrimary else colors.textMuted)
                 }
             }
         }
@@ -466,6 +505,7 @@ internal fun AfterWakeupSection(
     awakeMonitorEnabled: Boolean,
     onAwakeMonitorChange: (Boolean) -> Unit,
     errorMessage: String?,
+    enabled: Boolean = true,
 ) {
     val colors = RiseupThemeTokens.colors
     SectionCard(title = stringResource(R.string.section_after_wakeup)) {
@@ -481,6 +521,7 @@ internal fun AfterWakeupSection(
         Slider(
             value = prepMinutes.coerceIn(0, AppConfig.PREP_MAX_MINUTES).toFloat(),
             onValueChange = { onPrepMinutesChange(it.roundToInt()) },
+            enabled = enabled,
             valueRange = 0f..AppConfig.PREP_MAX_MINUTES.toFloat(),
             steps = AppConfig.PREP_MAX_MINUTES - 1,
             colors = SliderDefaults.colors(
@@ -493,6 +534,7 @@ internal fun AfterWakeupSection(
             label = stringResource(R.string.awake_monitor_label),
             checked = awakeMonitorEnabled,
             onCheckedChange = onAwakeMonitorChange,
+            enabled = enabled,
         )
         if (errorMessage != null) {
             ValidationBanner(message = errorMessage)
@@ -508,6 +550,7 @@ internal fun SoundSection(
     onRampVolumeChange: (Boolean) -> Unit,
     vibrate: Boolean,
     onVibrateChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
 ) {
     val colors = RiseupThemeTokens.colors
     SectionCard(title = stringResource(R.string.section_sound)) {
@@ -516,7 +559,7 @@ internal fun SoundSection(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 48.dp)
                 .clip(MaterialTheme.shapes.small)
-                .clickable(onClick = onPickRingtone)
+                .clickable(enabled = enabled, onClick = onPickRingtone)
                 .padding(vertical = RiseupSpacing.Space8),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -545,11 +588,13 @@ internal fun SoundSection(
             label = stringResource(R.string.gradual_volume_label),
             checked = rampVolume,
             onCheckedChange = onRampVolumeChange,
+            enabled = enabled,
         )
         SwitchRow(
             label = stringResource(R.string.vibrate_label),
             checked = vibrate,
             onCheckedChange = onVibrateChange,
+            enabled = enabled,
         )
     }
 }
@@ -559,6 +604,7 @@ private fun SwitchRow(
     label: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
 ) {
     val colors = RiseupThemeTokens.colors
     Row(
@@ -579,6 +625,7 @@ private fun SwitchRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
+            enabled = enabled,
             modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
             colors = SwitchDefaults.colors(
                 checkedThumbColor = colors.onAccent,

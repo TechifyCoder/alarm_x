@@ -12,6 +12,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -45,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -54,7 +56,9 @@ import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.data.AlarmValidationError
 import com.riseup.alarm.data.MissionConfig
+import com.riseup.alarm.data.formatLockUntilTime
 import com.riseup.alarm.data.validateAlarm
+import java.time.ZoneId
 import com.riseup.alarm.diag.AppLog
 import com.riseup.alarm.ui.icons.ArrowBackOutlineIcon
 import com.riseup.alarm.ui.settings.ReliabilityGateDialog
@@ -203,9 +207,12 @@ fun EditAlarmScreen(
                                     message = stringResource(R.string.error_running_permission_denied),
                                 )
                             }
+                            if (uiState.lockError) {
+                                LockedBanner(message = stringResource(R.string.error_alarm_locked))
+                            }
                             Button(
                                 onClick = runningSaveGate.onSaveClick,
-                                enabled = !uiState.isSaving,
+                                enabled = !uiState.isSaving && !uiState.isLocked,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .defaultMinSize(minHeight = 56.dp),
@@ -282,6 +289,7 @@ fun EditAlarmScreen(
                 }
 
                 val errorText = uiState.validationError?.let { localizedValidationError(it) }
+                val isLocked = uiState.isLocked
 
                 Column(
                     modifier = Modifier
@@ -294,71 +302,111 @@ fun EditAlarmScreen(
                         ),
                     verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space16),
                 ) {
-                    TimeSection(
-                        timePickerState = timePickerState,
-                        useKeypadInput = useKeypadInput,
-                        onToggleInputMode = { useKeypadInput = !useKeypadInput },
-                        errorMessage = errorText.takeIf { uiState.validationSection == ValidationSection.TIME },
-                    )
-                    RepeatSection(
-                        repeatDaysMask = draft.repeatDaysMask,
-                        onToggleDay = viewModel::toggleDay,
-                        onSelectMask = viewModel::setRepeatMask,
-                    )
-                    LabelSection(
-                        label = draft.label,
-                        onLabelChange = viewModel::setLabel,
-                        errorMessage = errorText.takeIf { uiState.validationSection == ValidationSection.LABEL },
-                    )
-                    MissionsSection(
-                        missions = draft.missions,
-                        onMoveUp = viewModel::moveMissionUp,
-                        onMoveDown = viewModel::moveMissionDown,
-                        onRemove = viewModel::removeMission,
-                        onAddClick = {
-                            if (draft.missions.size >= com.riseup.alarm.AppConfig.MAX_MISSIONS) {
-                                viewModel.addMission(
-                                    com.riseup.alarm.data.MissionConfig.Squats(reps = 15),
-                                )
-                            } else {
-                                showMissionSheet = true
-                            }
-                        },
-                        errorMessage = errorText.takeIf { uiState.validationSection == ValidationSection.MISSIONS },
-                    )
-                    AfterWakeupSection(
-                        prepMinutes = draft.prepMinutes,
-                        onPrepMinutesChange = viewModel::setPrepMinutes,
-                        awakeMonitorEnabled = draft.awakeMonitorEnabled,
-                        onAwakeMonitorChange = viewModel::setAwakeMonitorEnabled,
-                        errorMessage = errorText.takeIf { uiState.validationSection == ValidationSection.AFTER_WAKEUP },
-                    )
-                    SoundSection(
-                        ringtoneTitle = ringtoneTitle,
-                        onPickRingtone = {
-                            val existingUri = draft.ringtoneUri?.let { Uri.parse(it) }
-                            val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
-                                putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                                putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
-                            }
-                            try {
-                                ringtonePickerLauncher.launch(intent)
-                            } catch (_: ActivityNotFoundException) {
-                                // No ringtone picker installed on this device.
-                            }
-                        },
-                        rampVolume = draft.rampVolume,
-                        onRampVolumeChange = viewModel::setRampVolume,
-                        vibrate = draft.vibrate,
-                        onVibrateChange = viewModel::setVibrate,
-                    )
-                    AdvancedAlarmSection(
-                        draft = draft,
-                        onOpenSheet = { key -> viewModel.openAdvancedSheet(key) },
-                        errorMessage = errorText.takeIf { uiState.validationSection == ValidationSection.ADVANCED },
-                    )
+                    if (uiState.lockedUntilMillis != null) {
+                        val lockTime = remember(uiState.lockedUntilMillis, is24Hour) {
+                            formatLockUntilTime(uiState.lockedUntilMillis!!, ZoneId.systemDefault(), is24Hour)
+                        }
+                        LockedBanner(message = stringResource(R.string.edit_alarm_locked_banner, lockTime))
+                    } else if (uiState.lockError) {
+                        LockedBanner(message = stringResource(R.string.error_alarm_locked))
+                    }
+
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space16),
+                        ) {
+                            TimeSection(
+                                timePickerState = timePickerState,
+                                useKeypadInput = useKeypadInput,
+                                onToggleInputMode = { if (!isLocked) useKeypadInput = !useKeypadInput },
+                                errorMessage = errorText.takeIf { uiState.validationSection == ValidationSection.TIME },
+                                enabled = !isLocked,
+                            )
+                            RepeatSection(
+                                repeatDaysMask = draft.repeatDaysMask,
+                                onToggleDay = { if (!isLocked) viewModel.toggleDay(it) },
+                                onSelectMask = { if (!isLocked) viewModel.setRepeatMask(it) },
+                                enabled = !isLocked,
+                            )
+                            LabelSection(
+                                label = draft.label,
+                                onLabelChange = { if (!isLocked) viewModel.setLabel(it) },
+                                errorMessage = errorText.takeIf { uiState.validationSection == ValidationSection.LABEL },
+                                enabled = !isLocked,
+                            )
+                            MissionsSection(
+                                missions = draft.missions,
+                                onMoveUp = { if (!isLocked) viewModel.moveMissionUp(it) },
+                                onMoveDown = { if (!isLocked) viewModel.moveMissionDown(it) },
+                                onRemove = { if (!isLocked) viewModel.removeMission(it) },
+                                onAddClick = {
+                                    if (!isLocked) {
+                                        if (draft.missions.size >= com.riseup.alarm.AppConfig.MAX_MISSIONS) {
+                                            viewModel.addMission(
+                                                com.riseup.alarm.data.MissionConfig.Squats(reps = 15),
+                                            )
+                                        } else {
+                                            showMissionSheet = true
+                                        }
+                                    }
+                                },
+                                errorMessage = errorText.takeIf { uiState.validationSection == ValidationSection.MISSIONS },
+                                enabled = !isLocked,
+                            )
+                            AfterWakeupSection(
+                                prepMinutes = draft.prepMinutes,
+                                onPrepMinutesChange = { if (!isLocked) viewModel.setPrepMinutes(it) },
+                                awakeMonitorEnabled = draft.awakeMonitorEnabled,
+                                onAwakeMonitorChange = { if (!isLocked) viewModel.setAwakeMonitorEnabled(it) },
+                                errorMessage = errorText.takeIf { uiState.validationSection == ValidationSection.AFTER_WAKEUP },
+                                enabled = !isLocked,
+                            )
+                            SoundSection(
+                                ringtoneTitle = ringtoneTitle,
+                                onPickRingtone = {
+                                    if (!isLocked) {
+                                        val existingUri = draft.ringtoneUri?.let { Uri.parse(it) }
+                                        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                                            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                                            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                                            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                                            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
+                                        }
+                                        try {
+                                            ringtonePickerLauncher.launch(intent)
+                                        } catch (_: ActivityNotFoundException) {
+                                            // No ringtone picker installed on this device.
+                                        }
+                                    }
+                                },
+                                rampVolume = draft.rampVolume,
+                                onRampVolumeChange = { if (!isLocked) viewModel.setRampVolume(it) },
+                                vibrate = draft.vibrate,
+                                onVibrateChange = { if (!isLocked) viewModel.setVibrate(it) },
+                                enabled = !isLocked,
+                            )
+                            AdvancedAlarmSection(
+                                draft = draft,
+                                onOpenSheet = { key -> if (!isLocked) viewModel.openAdvancedSheet(key) },
+                                errorMessage = errorText.takeIf { uiState.validationSection == ValidationSection.ADVANCED },
+                                enabled = !isLocked,
+                            )
+                        }
+                        if (isLocked) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .pointerInput(Unit) {
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                awaitPointerEvent().changes.forEach { it.consume() }
+                                            }
+                                        }
+                                    },
+                            )
+                        }
+                    }
                 }
             }
         }

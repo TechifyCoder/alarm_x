@@ -7,7 +7,9 @@ import androidx.lifecycle.viewModelScope
 import com.riseup.alarm.data.Alarm
 import com.riseup.alarm.data.AlarmRepository
 import com.riseup.alarm.data.MissionConfig
+import com.riseup.alarm.data.PreRingLockDebugOverride
 import com.riseup.alarm.data.decodeMissions
+import com.riseup.alarm.data.lockedUntil
 import com.riseup.alarm.engine.AlarmSchedulerPort
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineDispatcher
@@ -41,6 +43,7 @@ data class AlarmCardUiModel(
     val enabled: Boolean,
     val missions: List<MissionConfig>,
     val rawAlarm: Alarm,
+    val lockedUntilMillis: Long? = null,
 )
 
 @Immutable
@@ -67,6 +70,7 @@ sealed interface HomeUiState {
 
 sealed interface HomeEvent {
     data class AlarmDeleted(val alarm: Alarm) : HomeEvent
+    data object AlarmLocked : HomeEvent
 }
 
 private data class ToggleRequest(
@@ -89,6 +93,7 @@ class HomeViewModel(
     private val zoneIdProvider: () -> ZoneId = ZoneId::systemDefault,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val tickIntervalMs: Long = TICK_INTERVAL_MS,
+    private val ignoreLockFlow: Flow<Boolean> = PreRingLockDebugOverride.ignoreLockFlow,
 ) : ViewModel() {
 
     private val isStarted = MutableStateFlow(false)
@@ -156,7 +161,11 @@ class HomeViewModel(
         initialValue = HeroTimerState(),
     )
 
-    val uiState: StateFlow<HomeUiState> = effectiveAlarmsFlow.map { loadState ->
+    val uiState: StateFlow<HomeUiState> = combine(
+        effectiveAlarmsFlow,
+        tickerFlow,
+        ignoreLockFlow,
+    ) { loadState, nowMillis, ignoreLock ->
         when (loadState) {
             AlarmsLoadState.Loading -> HomeUiState.Loading
             AlarmsLoadState.Error -> HomeUiState.Error
@@ -164,11 +173,11 @@ class HomeViewModel(
                 if (loadState.alarms.isEmpty()) {
                     HomeUiState.Empty
                 } else {
-                    val nowMillis = clockMillis()
+                    val zoneId = zoneIdProvider()
                     val nextSummary = findNextAlarm(
                         alarms = loadState.alarms,
                         nowMillis = nowMillis,
-                        zoneId = zoneIdProvider(),
+                        zoneId = zoneId,
                     )
                     val rows = loadState.alarms.map { alarm ->
                         AlarmCardUiModel(
@@ -180,6 +189,7 @@ class HomeViewModel(
                             enabled = alarm.enabled,
                             missions = decodeMissions(alarm.missionsJson),
                             rawAlarm = alarm,
+                            lockedUntilMillis = if (ignoreLock) null else lockedUntil(alarm, nowMillis, zoneId),
                         )
                     }
                     HomeUiState.Content(
@@ -201,11 +211,15 @@ class HomeViewModel(
     init {
         viewModelScope.launch(ioDispatcher) {
             for (request in toggleChannel) {
-                repository.setEnabled(request.alarmId, request.enabled)
-                if (request.enabled) {
-                    scheduler.schedule(request.alarmId)
+                val result = repository.setEnabled(request.alarmId, request.enabled)
+                if (result.isSuccess) {
+                    if (request.enabled) {
+                        scheduler.schedule(request.alarmId)
+                    } else {
+                        scheduler.cancel(request.alarmId)
+                    }
                 } else {
-                    scheduler.cancel(request.alarmId)
+                    _events.send(HomeEvent.AlarmLocked)
                 }
                 pendingToggles.update { current ->
                     val latest = current[request.alarmId]
@@ -235,9 +249,13 @@ class HomeViewModel(
 
     fun deleteAlarm(alarm: Alarm) {
         viewModelScope.launch(ioDispatcher) {
-            repository.deleteById(alarm.id)
-            scheduler.cancel(alarm.id)
-            _events.send(HomeEvent.AlarmDeleted(alarm))
+            val result = repository.deleteById(alarm.id)
+            if (result.isSuccess) {
+                scheduler.cancel(alarm.id)
+                _events.send(HomeEvent.AlarmDeleted(alarm))
+            } else {
+                _events.send(HomeEvent.AlarmLocked)
+            }
         }
     }
 

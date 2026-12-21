@@ -2,6 +2,24 @@
 
 All notable changes to Riseup are documented here and kept in sync with `app/src/main/assets/version_history.json`. See [docs/RELEASE_NOTES_RULE.md](docs/RELEASE_NOTES_RULE.md).
 
+## [0.2.7] - 2026-12-21
+### Added
+- [verified] Added PreRingLock.kt (isAlarmLocked, lockedUntil, formatLockUntilTime, AlarmLockedException, PreRingLockDebugOverride).
+- [verified] Added Locked until chip, disabled switch, lock snackbar, and swipe snap-back on HomeScreen/HomeComponents.
+- [verified] Added locked banner, read-only controls, disabled Save, and touch-absorbing TimePicker guard on EditAlarmScreen.
+- [verified] Added debug-only Ignore pre-ring lock switch in src/debug DebugSettingsExtras with no-op stub in src/release.
+- [verified] Added PreRingLockTest covering exact boundaries, 600 min daily lock, disabled/one-time alarms, DST, timezone changes, repository refusals, and Edit save race.
+
+### Changed
+- [verified] Updated AlarmRepository update, setEnabled, and deleteById to return Result<Unit> and added system bypass methods.
+- [verified] Updated AlarmReceiverLogic one-time post-fire disable path to call AlarmRepository.setEnabledSystem.
+
+### Fixed
+
+### Known limits
+- [verified] Pre-ring lock is friction, not security; users can create another alarm, change the clock, force stop, or uninstall.
+- [partial] On-device wait-for-window, swipe snap-back, and read-only TimePicker interaction require a connected Android phone.
+
 ## [0.2.6] - 2026-12-21
 ### Added
 - [verified] Added SessionState.SNOOZED, snoozeCount and snoozeUntil fields, and Snooze/SnoozeEnd reducer events and rows.

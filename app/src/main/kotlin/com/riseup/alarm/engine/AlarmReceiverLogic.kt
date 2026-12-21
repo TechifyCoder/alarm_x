@@ -55,7 +55,7 @@ suspend fun handleAlarmFired(
     if (alarm.repeatDaysMask != 0) {
         scheduler.schedule(alarmId)
     } else {
-        alarmRepository.setEnabled(alarmId, false)
+        alarmRepository.setEnabledSystem(alarmId, false)
         scheduler.cancel(alarmId)
     }
 

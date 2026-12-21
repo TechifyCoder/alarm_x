@@ -906,6 +906,7 @@ fun SettingsScreen(
                             }
                         }
                     }
+                    DebugDeveloperExtras()
                 }
             }
         }

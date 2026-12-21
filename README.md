@@ -1,6 +1,6 @@
 # Riseup
 
-Android app for Riseup (`com.riseup.alarm`, version `0.2.6`, versionCode `28`), built with Kotlin, Jetpack Compose, Material 3, Navigation 3, Room (KSP, database version `3`), kotlinx-serialization-json, DataStore Preferences, and WorkManager (`androidx.work:work-runtime-ktx:2.12.0`). Adds optional snooze (off by default) with a persisted `SNOOZED` state, ringing-screen snooze button and remaining count, exact wake-up alarm via `AlarmManager.setAlarmClock`, silent `alarm_snooze` notification, `SnoozedScreen`, shield bypass, and boot recovery.
+Android app for Riseup (`com.riseup.alarm`, version `0.2.7`, versionCode `29`), built with Kotlin, Jetpack Compose, Material 3, Navigation 3, Room (KSP, database version `3`), kotlinx-serialization-json, DataStore Preferences, and WorkManager (`androidx.work:work-runtime-ktx:2.12.0`). Adds pre-ring lock enforcement in `AlarmRepository` (`E_ALARM_LOCKED`), Home lock chip and swipe snap-back, read-only Create/Edit mode, and a debug-only Developer menu toggle to ignore the lock.
 
 ## Rules
 
@@ -10,16 +10,7 @@ Android app for Riseup (`com.riseup.alarm`, version `0.2.6`, versionCode `28`), 
 
 ## HOW TO TEST
 
-a. Alarm with Snooze on, 1 minute, limit 2. Fire a test alarm. Expected: snooze button and "2 snoozes left".
-b. Tap Snooze. Expected: sound stops, snoozed screen, notification.
-c. Wait. Expected: rings again after 1 minute.
-d. Snooze twice. Expected: third ring has no snooze button.
-e. Swipe the app away while snoozed. Expected: still rings.
-f. Reboot while snoozed. Expected: rings on time.
-
-Verify wake lock and foreground service release while snoozed:
-
-```powershell
-adb shell dumpsys power | Select-String "riseup:ringing"
-adb shell dumpsys activity services com.riseup.alarm
-```
+a. Create an alarm 12 minutes from now with lock 10 min. Expected: free to edit now.
+b. Wait until 10 minutes before. Expected: chip appears, toggle disabled.
+c. Try to swipe-delete and to open Edit. Expected: snackbar and read-only banner.
+d. Let it ring and finish. Expected: unlocked again (daily alarm unlocked until the next window).

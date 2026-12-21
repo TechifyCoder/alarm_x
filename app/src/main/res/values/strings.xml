@@ -492,4 +492,10 @@
     <string name="snoozed_title">Snoozed</string>
     <string name="snoozed_until">Wake time %1$s</string>
     <string name="snoozed_wake_now">Wake me now</string>
+
+    <string name="error_alarm_locked">This alarm is locked until it rings.</string>
+    <string name="alarm_locked_chip">Locked until %1$s</string>
+    <string name="alarm_locked_snackbar">Alarm is locked. You can change it after it rings.</string>
+    <string name="edit_alarm_locked_banner">This alarm is locked until %1$s.</string>
+    <string name="developer_ignore_pre_ring_lock">Ignore pre-ring lock</string>
 </resources>

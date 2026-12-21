@@ -66,6 +66,7 @@ internal fun AdvancedAlarmSection(
     draft: AlarmDraft,
     onOpenSheet: (String) -> Unit,
     errorMessage: String?,
+    enabled: Boolean = true,
 ) {
     val colors = RiseupThemeTokens.colors
     val offText = stringResource(R.string.adv_off)
@@ -82,12 +83,14 @@ internal fun AdvancedAlarmSection(
                 offText
             },
             onClick = { onOpenSheet(AdvancedSheetKeys.EXTRA_LOUD) },
+            enabled = enabled,
         )
         HorizontalDivider(thickness = 1.dp, color = colors.outline)
         SettingRow(
             title = stringResource(R.string.adv_label_voice_title),
             value = if (draft.labelVoiceEnabled) onText else offText,
             onClick = { onOpenSheet(AdvancedSheetKeys.LABEL_VOICE) },
+            enabled = enabled,
         )
         HorizontalDivider(thickness = 1.dp, color = colors.outline)
         SettingRow(
@@ -98,6 +101,7 @@ internal fun AdvancedAlarmSection(
                 stringResource(R.string.adv_minutes_value, draft.autoDismissMin)
             },
             onClick = { onOpenSheet(AdvancedSheetKeys.AUTO_DISMISS) },
+            enabled = enabled,
         )
         HorizontalDivider(thickness = 1.dp, color = colors.outline)
         SettingRow(
@@ -108,6 +112,7 @@ internal fun AdvancedAlarmSection(
                 offText
             },
             onClick = { onOpenSheet(AdvancedSheetKeys.RAMP) },
+            enabled = enabled,
         )
 
         GroupHeading(text = stringResource(R.string.adv_group_missions))
@@ -115,6 +120,7 @@ internal fun AdvancedAlarmSection(
             title = stringResource(R.string.adv_mission_timeout_title),
             value = stringResource(R.string.adv_seconds_value, draft.missionTimeoutSec),
             onClick = { onOpenSheet(AdvancedSheetKeys.MISSION_TIMEOUT) },
+            enabled = enabled,
         )
         HorizontalDivider(thickness = 1.dp, color = colors.outline)
         SettingRow(
@@ -126,6 +132,7 @@ internal fun AdvancedAlarmSection(
                 offText
             },
             onClick = { onOpenSheet(AdvancedSheetKeys.MUTE_MISSION) },
+            enabled = enabled,
         )
 
         GroupHeading(text = stringResource(R.string.adv_group_safety))
@@ -138,12 +145,14 @@ internal fun AdvancedAlarmSection(
                 offText
             },
             onClick = { onOpenSheet(AdvancedSheetKeys.SNOOZE) },
+            enabled = enabled,
         )
         HorizontalDivider(thickness = 1.dp, color = colors.outline)
         SettingRow(
             title = stringResource(R.string.adv_lock_title),
             value = formatLockOptionLabel(draft.preRingLockMin),
             onClick = { onOpenSheet(AdvancedSheetKeys.PRE_RING_LOCK) },
+            enabled = enabled,
         )
 
         GroupHeading(text = stringResource(R.string.adv_group_after_wake))
@@ -155,12 +164,14 @@ internal fun AdvancedAlarmSection(
                 offText
             },
             onClick = { onOpenSheet(AdvancedSheetKeys.WAKE_UP_CHECK) },
+            enabled = enabled,
         )
         HorizontalDivider(thickness = 1.dp, color = colors.outline)
         SettingRow(
             title = stringResource(R.string.adv_timelapse_title),
             value = if (draft.timelapseEnabled) onText else offText,
             onClick = { onOpenSheet(AdvancedSheetKeys.TIMELAPSE) },
+            enabled = enabled,
         )
 
         if (errorMessage != null) {
@@ -185,6 +196,7 @@ internal fun SettingRow(
     title: String,
     value: String,
     onClick: () -> Unit,
+    enabled: Boolean = true,
 ) {
     val colors = RiseupThemeTokens.colors
     Row(
@@ -192,7 +204,7 @@ internal fun SettingRow(
             .fillMaxWidth()
             .defaultMinSize(minHeight = 56.dp)
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = RiseupSpacing.Space8),
         horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
         verticalAlignment = Alignment.CenterVertically,

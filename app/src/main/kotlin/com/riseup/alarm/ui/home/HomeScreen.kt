@@ -102,9 +102,11 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val deletedMessage = stringResource(R.string.alarm_deleted)
+    val lockedMessage = stringResource(R.string.alarm_locked_snackbar)
     val undoLabel = stringResource(R.string.action_undo)
 
     var reliabilityNonce by remember { mutableIntStateOf(0) }
+    var lockSnapNonce by remember { mutableIntStateOf(0) }
     var reliabilitySnapshot by remember { mutableStateOf<ReliabilitySnapshot?>(null) }
     var remainingSetupSteps by remember { mutableIntStateOf(0) }
     var pendingEnableAlarmId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -167,7 +169,7 @@ fun HomeScreen(
         onDismiss = { pendingEnableAlarmId = null },
     )
 
-    LaunchedEffect(viewModel, deletedMessage, undoLabel) {
+    LaunchedEffect(viewModel, deletedMessage, lockedMessage, undoLabel) {
         var activeSnackbarJob: Job? = null
         viewModel.events.collect { event ->
             when (event) {
@@ -190,6 +192,17 @@ fun HomeScreen(
                         }
                     }
                 }
+                HomeEvent.AlarmLocked -> {
+                    lockSnapNonce += 1
+                    activeSnackbarJob?.cancel()
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    activeSnackbarJob = launch {
+                        snackbarHostState.showSnackbar(
+                            message = lockedMessage,
+                            duration = SnackbarDuration.Short,
+                        )
+                    }
+                }
             }
         }
     }
@@ -199,6 +212,7 @@ fun HomeScreen(
         heroTimerStateFlow = viewModel.heroTimerState,
         snackbarHostState = snackbarHostState,
         bannerRemainingCount = bannerRemainingCount,
+        lockSnapNonce = lockSnapNonce,
         onBannerClick = { onOpenSetupWizard(false) },
         onDismissBanner = {
             scope.launch {
@@ -234,6 +248,7 @@ internal fun HomeScreenContent(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     bannerRemainingCount: Int? = null,
+    lockSnapNonce: Int = 0,
     onBannerClick: () -> Unit = {},
     onDismissBanner: () -> Unit = {},
 ) {
@@ -409,6 +424,7 @@ internal fun HomeScreenContent(
                         SwipeableAlarmItem(
                             alarmRow = row,
                             is24Hour = is24Hour,
+                            lockSnapNonce = lockSnapNonce,
                             onEdit = { onEditAlarm(row.id) },
                             onToggle = { enabled -> onToggleAlarm(row.id, enabled) },
                             onDelete = { onDeleteAlarm(row.rawAlarm) },
@@ -425,6 +441,7 @@ internal fun HomeScreenContent(
 private fun SwipeableAlarmItem(
     alarmRow: AlarmCardUiModel,
     is24Hour: Boolean,
+    lockSnapNonce: Int,
     onEdit: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onDelete: () -> Unit,
@@ -434,9 +451,17 @@ private fun SwipeableAlarmItem(
     val dismissState = rememberSwipeToDismissBoxState()
     val latestOnDelete by rememberUpdatedState(onDelete)
 
-    LaunchedEffect(dismissState.currentValue) {
+    LaunchedEffect(dismissState.currentValue, lockSnapNonce) {
         if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-            latestOnDelete()
+            if (alarmRow.lockedUntilMillis != null) {
+                latestOnDelete()
+                dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+            } else {
+                latestOnDelete()
+                if (lockSnapNonce > 0) {
+                    dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+                }
+            }
         }
     }
 

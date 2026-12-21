@@ -44,7 +44,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.riseup.alarm.R
 import com.riseup.alarm.data.Alarm
 import com.riseup.alarm.data.MissionConfig
+import com.riseup.alarm.data.formatLockUntilTime
 import com.riseup.alarm.ui.icons.MathsOutlineIcon
+import java.time.ZoneId
 import com.riseup.alarm.ui.icons.RunningOutlineIcon
 import com.riseup.alarm.ui.icons.SquatsOutlineIcon
 import com.riseup.alarm.ui.theme.RiseupSpacing
@@ -207,6 +209,27 @@ internal fun AlarmCard(
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.textMuted,
                     )
+                    if (alarm.lockedUntilMillis != null) {
+                        val lockTime = remember(alarm.lockedUntilMillis, is24Hour) {
+                            formatLockUntilTime(alarm.lockedUntilMillis, ZoneId.systemDefault(), is24Hour)
+                        }
+                        Surface(
+                            color = colors.surfaceHigh,
+                            shape = MaterialTheme.shapes.small,
+                            border = BorderStroke(width = 1.dp, color = colors.outline),
+                            modifier = Modifier.padding(top = RiseupSpacing.Space4),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.alarm_locked_chip, lockTime),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.textPrimary,
+                                modifier = Modifier.padding(
+                                    horizontal = RiseupSpacing.Space8,
+                                    vertical = RiseupSpacing.Space4,
+                                ),
+                            )
+                        }
+                    }
                     if (alarm.missions.isNotEmpty()) {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
@@ -233,6 +256,7 @@ internal fun AlarmCard(
                 Switch(
                     checked = alarm.enabled,
                     onCheckedChange = onToggle,
+                    enabled = alarm.lockedUntilMillis == null,
                     modifier = Modifier
                         .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .semantics { contentDescription = switchDesc },
