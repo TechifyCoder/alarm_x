@@ -2,6 +2,59 @@
 
 All notable changes to Riseup are documented here and kept in sync with `app/src/main/assets/version_history.json`. See [docs/RELEASE_NOTES_RULE.md](docs/RELEASE_NOTES_RULE.md).
 
+## [0.2.6] - 2026-12-21
+### Added
+- [verified] Added SessionState.SNOOZED, snoozeCount and snoozeUntil fields, and Snooze/SnoozeEnd reducer events and rows.
+- [verified] Added SnoozeEngine (pure helpers, SnoozeScheduler with setAlarmClock, alarm_snooze silent notification, SnoozeCoordinator) and SnoozeReceiver.
+- [verified] Added SnoozedScreen, SnoozedRoute, ringing screen snooze button with remaining count, and BootRecoveryAction ResumeSnooze/SnoozeEndAndRing.
+- [verified] Added SnoozeTest covering reducer rows, illegal transitions, limits, exact timing, process kill, boot recovery, shield bypass, and legacy JSON.
+
+### Changed
+- [verified] Updated ShieldPolicy.isEnforcedSessionState to leave SNOOZED unenforced and AlarmReceiver/AlarmRingingService to clear stale snooze artifacts.
+- [verified] Updated SessionReducerTest validByState map with SessionState.SNOOZED to satisfy its exhaustive SessionState.entries loop.
+
+### Fixed
+
+### Known limits
+- [not found] Not found in code: wake_sessions table and computeStreak function (snoozes do not affect any streak).
+- [partial] On-device swipe-away, reboot, wake-lock release, and silent notification checks require a connected Android phone.
+
+## [0.2.5] - 2026-12-21
+### Added
+- [verified] Added missionLastProgressAt and muteCount fields to AlarmSession plus StartMissionAt and MissionTimeoutReset events.
+- [verified] Added MissionTimeoutLogic (MissionActivityClock, MissionUiBus, deadline and mute helpers) and MissionTimeoutReceiver/MissionTimeoutScheduler.
+- [verified] Added mission countdown bar (accent to danger in last 10 s), mute status texts, and timeout banner in MissionHostScreen.
+- [verified] Added MissionTimeoutAndMuteTest covering deadline boundaries, restart persistence, mute limits, repeated timeouts, and legacy JSON.
+
+### Changed
+- [verified] Removed local 90 s idle reset loops from Maths, Squats, Spot Running, and Straight Running runners in favor of AlarmRingingService.
+- [verified] Updated 4 existing mission idle tests to read Alarm.missionTimeoutSec (default 40 s).
+- [verified] Updated AlarmAudioPlayer.setMuted to stop and restore vibration along with audio gain.
+
+### Fixed
+
+### Known limits
+- [partial] On-device locked-screen timeout and backup alarm behavior require a connected Android phone.
+
+## [0.2.4] - 2026-12-21
+### Added
+- [verified] Added ringStartedAt, EndReason.AUTO_DISMISSED, and SessionEvent.AutoDismiss to AlarmSession and SessionReducer.
+- [verified] Added RingingBehaviorLogic (AudioMode, 700-1100 Hz siren sweep PCM, extra loud deadline, configurable ramp, label schedule, auto-dismiss helpers).
+- [verified] Added LabelVoiceSpeaker (TextToSpeech on USAGE_ALARM with 40% ducking and E_TTS_INIT logging) and AutoDismissReceiver/AutoDismissScheduler.
+- [verified] Added Developer menu items for Fire test alarm now (full flow) and 10 s extra loud override for next alarm.
+- [verified] Added RingingBehaviorsTest covering extra loud boundaries, restart timing, TTS schedule, auto stop, legacy JSON decode, and siren PCM.
+
+### Changed
+- [verified] Extended AlarmAudioPlayer with setMode(NORMAL/EXTRA_LOUD), setMuted, setDucking, stronger siren vibration, and alarm.rampSeconds.
+- [verified] Wired extra loud deadline from ringStartedAt, TTS loop, and auto stop alarm into AlarmRingingService and registered AutoDismissReceiver.
+
+### Fixed
+
+### Known limits
+- [not found] Not found in code: wake_sessions table and computeStreak function (EndReason.AUTO_DISMISSED is ready for when they are added).
+- [verified] The extra loud siren is harsher rather than louder when STREAM_ALARM is already at maximum.
+- [partial] On-device siren speaker routing, TTS voice playback, and auto-stop notification require a connected Android phone.
+
 ## [0.2.3] - 2026-12-21
 ### Added
 - [verified] Added 15 new columns to Alarm entity with matching @ColumnInfo defaultValue entries and Room schema 3.json.

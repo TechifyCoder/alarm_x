@@ -173,7 +173,8 @@ class StraightRunningControllerTest {
         assertEquals(10, restored.state.value.acceptedSteps)
         assertEquals(expectedNet, restored.state.value.netDisplacementMeters, 0.01f)
 
-        // 90 s without accepted step resets position & steps to 0
+        // Updated from 90 s fixed timeout to alarm.missionTimeoutSec (default 40 s)
+        val timeoutMs = com.riseup.alarm.data.Alarm(hour = 6, minute = 0, missionsJson = "[]", createdAt = 0L).missionTimeoutSec * 1_000L
         now = 200_000L
         val watchdog = StraightRunningController(
             config = MissionConfig.Running(RunningMode.STRAIGHT, targetMeters = 25, targetSteps = 80),
@@ -182,7 +183,7 @@ class StraightRunningControllerTest {
             onComplete = {},
             clockMillis = { now },
         )
-        assertTrue(watchdog.tick(now + 90_000L))
+        assertTrue(watchdog.tick(now + timeoutMs))
         assertEquals(0, watchdog.state.value.acceptedSteps)
         assertEquals(0f, watchdog.state.value.netDisplacementMeters, 0.001f)
         assertTrue(watchdog.state.value.restarted)

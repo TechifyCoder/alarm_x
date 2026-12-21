@@ -29,6 +29,9 @@ import com.riseup.alarm.engine.RealReliabilityGate
 import com.riseup.alarm.engine.RecoveryCoordinator
 import com.riseup.alarm.engine.ReliabilityGate
 import com.riseup.alarm.engine.SoftChimePlayer
+import com.riseup.alarm.engine.SnoozeCoordinator
+import com.riseup.alarm.engine.SnoozeNotificationHelper
+import com.riseup.alarm.engine.SnoozeScheduler
 import com.riseup.alarm.engine.WakeupCheckCoordinator
 import com.riseup.alarm.engine.WakeupCheckNotificationHelper
 import com.riseup.alarm.engine.resolveEffectiveMonitorMinutes
@@ -91,6 +94,8 @@ object AppContainer {
         private set
 
     lateinit var recoveryCoordinator: RecoveryCoordinator
+        private set
+    lateinit var snoozeCoordinator: SnoozeCoordinator
         private set
     lateinit var prepAlarmPort: PrepAlarmPort
         private set
@@ -239,9 +244,23 @@ object AppContainer {
                 monitorCoordinator.onMonitorStarted(startedAt, endsAt, alarmId)
             },
         )
+        snoozeCoordinator = SnoozeCoordinator(
+            sessionRepository = sessionRepository,
+            scheduleAlarm = { alarmId, until -> SnoozeScheduler.schedule(appContext, alarmId, until) },
+            cancelAlarm = { SnoozeScheduler.cancel(appContext) },
+            showNotification = { until -> SnoozeNotificationHelper.showSnoozedNotification(appContext, until) },
+            cancelNotification = { SnoozeNotificationHelper.cancel(appContext) },
+            startRingingService = { alarmId -> AlarmRingingService.start(appContext, alarmId) },
+        )
         recoveryCoordinator = RecoveryCoordinator(
             sessionRepository = sessionRepository,
             startRingingService = { alarmId -> AlarmRingingService.start(appContext, alarmId) },
+            onResumeSnooze = { session ->
+                snoozeCoordinator.resumeSnooze(session)
+            },
+            onSnoozeEndAndRing = {
+                snoozeCoordinator.endSnoozeIfDue()
+            },
             onResumePrep = { session ->
                 prepTransitionCoordinator.ensurePrepAlarmScheduled(session)
             },

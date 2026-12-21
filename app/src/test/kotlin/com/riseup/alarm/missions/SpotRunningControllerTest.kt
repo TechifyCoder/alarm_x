@@ -188,7 +188,8 @@ class SpotRunningControllerTest {
         val expectedRestored = decodeSpotProgress(savedJson)!!.countedSteps
         assertEquals(expectedRestored, restored.state.value.countedSteps)
 
-        // 90 s without accepted steps resets to 0
+        // Updated from 90 s fixed timeout to alarm.missionTimeoutSec (default 40 s)
+        val timeoutMs = com.riseup.alarm.data.Alarm(hour = 6, minute = 0, missionsJson = "[]", createdAt = 0L).missionTimeoutSec * 1_000L
         now = 100_000L
         val watchRestored = SpotRunningController(
             config = MissionConfig.Running(RunningMode.SPOT, 50, 80),
@@ -197,8 +198,8 @@ class SpotRunningControllerTest {
             onComplete = {},
             clockMillis = { now },
         )
-        assertFalse(watchRestored.tick(now + 89_999L))
-        assertTrue(watchRestored.tick(now + 90_000L))
+        assertFalse(watchRestored.tick(now + timeoutMs - 1L))
+        assertTrue(watchRestored.tick(now + timeoutMs))
         assertEquals(0, watchRestored.state.value.countedSteps)
         assertEquals(SpotRunningHint.RESTARTED, watchRestored.state.value.hint)
     }

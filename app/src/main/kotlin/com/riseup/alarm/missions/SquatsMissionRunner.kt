@@ -208,13 +208,6 @@ fun SquatsMissionRunner(
         }
     }
 
-    LaunchedEffect(controller) {
-        while (true) {
-            delay(1_000L)
-            controller.checkIdle()
-        }
-    }
-
     val uiState by controller.state.collectAsStateWithLifecycle()
 
     Column(

@@ -10,6 +10,9 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -41,7 +44,13 @@ class AlarmRingingService : Service() {
     private var observerJob: Job? = null
     private var volumeLockJob: Job? = null
     private var missionPauseJob: Job? = null
+    private var extraLoudJob: Job? = null
+    private var labelVoiceJob: Job? = null
+    private var missionTimeoutJob: Job? = null
+    private var lastScheduledTimeoutDeadline: Long = 0L
+    private var labelVoiceSpeaker: LabelVoiceSpeaker? = null
     private var lastObservedState: SessionState? = null
+    private var lastObservedMuteCount: Int = 0
     private var activeAlarm: Alarm? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var audioPlayer: AlarmAudioPlayer? = null
@@ -92,32 +101,96 @@ class AlarmRingingService : Service() {
                     return@launch
                 }
                 val alarm = resolveAlarmForSession(initial.alarmId)
+                val ringStartedAt = resolveRingStartMillis(initial)
+                val extraLoudOverrideSec = RingingDebugOverrides.consumeNextExtraLoudSeconds()
+                val startMode = initialAudioModeForReason(initial.ringReason)
+                val now = System.currentTimeMillis()
+                val immediateExtraLoud = shouldSwitchToExtraLoud(
+                    state = initial.state,
+                    extraLoudEnabled = alarm.extraLoudEnabled,
+                    ringStartedAtMs = ringStartedAt,
+                    extraLoudAfterSec = alarm.extraLoudAfterSec,
+                    nowMs = now,
+                    debugOverrideSec = extraLoudOverrideSec,
+                )
                 activeAlarm = alarm
                 lastObservedState = initial.state
-                audioPlayer?.start(alarm)
+                lastObservedMuteCount = initial.muteCount
+                audioPlayer?.start(
+                    alarm = alarm,
+                    initialMode = if (immediateExtraLoud) AudioMode.EXTRA_LOUD else startMode,
+                )
                 startVolumeLockLoop()
+                if (initial.state == SessionState.MISSION) {
+                    val limitExhausted = isMuteLimitExhausted(
+                        muteDuringMission = alarm.muteDuringMission,
+                        maxMuteCount = alarm.maxMuteCount,
+                        currentMuteCount = initial.muteCount,
+                    )
+                    val currentlyMuted = alarm.muteDuringMission && !limitExhausted && initial.muteCount > 0
+                    if (currentlyMuted) {
+                        audioPlayer?.setMuted(true)
+                    }
+                    MissionUiBus.updateMuteStatus(muted = currentlyMuted, limitExhausted = limitExhausted)
+                    startMissionTimeoutMonitor(alarm)
+                }
+                if (!immediateExtraLoud && initial.state == SessionState.RINGING && alarm.extraLoudEnabled) {
+                    scheduleExtraLoudSwitch(ringStartedAt, alarm.extraLoudAfterSec, extraLoudOverrideSec)
+                }
+                if (initial.state == SessionState.RINGING) {
+                    AppContainer.snoozeCoordinator.cancelSnoozeArtifacts()
+                    computeAutoDismissTriggerMs(ringStartedAt, alarm.autoDismissMin)?.let { dismissAt ->
+                        AutoDismissScheduler.schedule(applicationContext, dismissAt, ringStartedAt)
+                    }
+                }
+                if (shouldSpeakLabel(alarm.labelVoiceEnabled, alarm.label, initial.state)) {
+                    startLabelVoiceLoop(ringStartedAt, alarm.label)
+                }
 
                 AppContainer.sessionRepository.session.collect { session ->
                     val prev = lastObservedState
+                    val prevMuteCount = lastObservedMuteCount
                     lastObservedState = session.state
+                    lastObservedMuteCount = session.muteCount
                     if (!shouldKeepRinging(session.state)) {
-                        missionPauseJob?.cancel()
-                        missionPauseJob = null
+                        audioPlayer?.setMuted(false)
+                        cancelBehaviorJobsAndAutoDismiss()
                         stopSafely()
                         return@collect
                     }
-                    if (shouldPauseAudioOnTransition(prev, session.state)) {
-                        missionPauseJob?.cancel()
-                        audioPlayer?.pause()
-                        missionPauseJob = serviceScope.launch {
-                            delay(MISSION_START_AUDIO_PAUSE_MS)
-                            if (!stopRequested &&
-                                isRunning &&
-                                AppContainer.sessionRepository.session.value.state == SessionState.MISSION
-                            ) {
-                                activeAlarm?.let { audioPlayer?.resume(it) }
+                    if (prev == SessionState.RINGING && session.state == SessionState.MISSION) {
+                        AutoDismissScheduler.cancel(applicationContext)
+                        extraLoudJob?.cancel()
+                        extraLoudJob = null
+                        val currentAlarm = activeAlarm ?: alarm
+                        val usedMute = session.muteCount > prevMuteCount
+                        val limitExhausted = isMuteLimitExhausted(
+                            muteDuringMission = currentAlarm.muteDuringMission,
+                            maxMuteCount = currentAlarm.maxMuteCount,
+                            currentMuteCount = session.muteCount,
+                        )
+                        if (usedMute) {
+                            missionPauseJob?.cancel()
+                            audioPlayer?.setMuted(true)
+                            MissionUiBus.updateMuteStatus(muted = true, limitExhausted = false)
+                        } else if (limitExhausted) {
+                            missionPauseJob?.cancel()
+                            audioPlayer?.setMuted(false)
+                            MissionUiBus.updateMuteStatus(muted = false, limitExhausted = true)
+                        } else if (shouldPauseAudioOnTransition(prev, session.state)) {
+                            missionPauseJob?.cancel()
+                            audioPlayer?.pause()
+                            missionPauseJob = serviceScope.launch {
+                                delay(MISSION_START_AUDIO_PAUSE_MS)
+                                if (!stopRequested &&
+                                    isRunning &&
+                                    AppContainer.sessionRepository.session.value.state == SessionState.MISSION
+                                ) {
+                                    activeAlarm?.let { audioPlayer?.resume(it) }
+                                }
                             }
                         }
+                        startMissionTimeoutMonitor(currentAlarm)
                     }
                 }
             }
@@ -127,8 +200,7 @@ class AlarmRingingService : Service() {
     }
 
     override fun onDestroy() {
-        missionPauseJob?.cancel()
-        missionPauseJob = null
+        cancelBehaviorJobsAndAutoDismiss()
         volumeLockJob?.cancel()
         volumeLockJob = null
         observerJob?.cancel()
@@ -144,8 +216,7 @@ class AlarmRingingService : Service() {
     private fun stopSafely() {
         if (stopRequested) return
         stopRequested = true
-        missionPauseJob?.cancel()
-        missionPauseJob = null
+        cancelBehaviorJobsAndAutoDismiss()
         volumeLockJob?.cancel()
         volumeLockJob = null
         observerJob?.cancel()
@@ -158,6 +229,107 @@ class AlarmRingingService : Service() {
         isRunning = false
         stopSelf()
         AppLog.log("I", RINGING_TAG, "ringing service stopped")
+    }
+
+    private fun cancelBehaviorJobsAndAutoDismiss() {
+        missionPauseJob?.cancel()
+        missionPauseJob = null
+        extraLoudJob?.cancel()
+        extraLoudJob = null
+        labelVoiceJob?.cancel()
+        labelVoiceJob = null
+        missionTimeoutJob?.cancel()
+        missionTimeoutJob = null
+        lastScheduledTimeoutDeadline = 0L
+        labelVoiceSpeaker?.shutdown()
+        labelVoiceSpeaker = null
+        AutoDismissScheduler.cancel(applicationContext)
+        MissionTimeoutScheduler.cancel(applicationContext)
+        MissionUiBus.reset()
+        MissionActivityClock.reset()
+    }
+
+    private fun startMissionTimeoutMonitor(alarm: Alarm) {
+        if (missionTimeoutJob != null) return
+        missionTimeoutJob = serviceScope.launch {
+            while (isActive && !stopRequested && isRunning) {
+                val session = AppContainer.sessionRepository.session.value
+                if (session.state != SessionState.MISSION) break
+                val now = System.currentTimeMillis()
+                val timeoutSec = effectiveMissionTimeoutSec(alarm.missionTimeoutSec, session.ringReason)
+                val base = maxOf(session.missionLastProgressAt, MissionActivityClock.lastTouchMillis)
+                    .takeIf { it > 0L } ?: now
+                val deadlineMs = computeMissionDeadlineMs(base, 0L, timeoutSec)
+                MissionUiBus.updateTimer(deadlineMs, timeoutSec * 1_000L)
+                if (deadlineMs != lastScheduledTimeoutDeadline) {
+                    lastScheduledTimeoutDeadline = deadlineMs
+                    MissionTimeoutScheduler.schedule(applicationContext, deadlineMs)
+                }
+                if (isMissionTimedOut(now, deadlineMs)) {
+                    applyMissionTimeoutReset(now, alarm)
+                }
+                delay(MISSION_TIMEOUT_CHECK_INTERVAL_MS)
+            }
+        }
+    }
+
+    private suspend fun applyMissionTimeoutReset(now: Long, alarm: Alarm) {
+        AppContainer.sessionRepository.apply(com.riseup.alarm.session.SessionEvent.MissionTimeoutReset(now))
+        MissionActivityClock.touch(now)
+        audioPlayer?.setMode(AudioMode.EXTRA_LOUD)
+        audioPlayer?.setMuted(false)
+        val exhausted = isMuteLimitExhausted(
+            muteDuringMission = alarm.muteDuringMission,
+            maxMuteCount = alarm.maxMuteCount,
+            currentMuteCount = AppContainer.sessionRepository.session.value.muteCount,
+        )
+        MissionUiBus.updateMuteStatus(muted = false, limitExhausted = exhausted)
+        MissionUiBus.postTimeout()
+        vibrateTimeoutPulse(applicationContext)
+        lastScheduledTimeoutDeadline = 0L
+        AppLog.log("W", RINGING_TAG, LOG_MISSION_TIMEOUT)
+    }
+
+    private fun scheduleExtraLoudSwitch(
+        ringStartedAtMs: Long,
+        extraLoudAfterSec: Int,
+        overrideSec: Int?,
+    ) {
+        extraLoudJob?.cancel()
+        val deadlineMs = extraLoudDeadlineMs(ringStartedAtMs, extraLoudAfterSec, overrideSec)
+        val waitMs = (deadlineMs - System.currentTimeMillis()).coerceAtLeast(0L)
+        extraLoudJob = serviceScope.launch {
+            if (waitMs > 0L) delay(waitMs)
+            if (!stopRequested &&
+                isRunning &&
+                AppContainer.sessionRepository.session.value.state == SessionState.RINGING
+            ) {
+                audioPlayer?.setMode(AudioMode.EXTRA_LOUD)
+            }
+        }
+    }
+
+    private fun startLabelVoiceLoop(ringStartedAtMs: Long, label: String) {
+        labelVoiceJob?.cancel()
+        val speaker = LabelVoiceSpeaker(
+            context = applicationContext,
+            onDuckChange = { ducked -> audioPlayer?.setDucking(ducked) },
+        )
+        labelVoiceSpeaker = speaker
+        labelVoiceJob = serviceScope.launch {
+            while (isActive && !stopRequested && isRunning) {
+                val now = System.currentTimeMillis()
+                val nextSpeechMs = nextLabelSpeechTimeMs(ringStartedAtMs, now)
+                val waitMs = (nextSpeechMs - now).coerceAtLeast(500L)
+                delay(waitMs)
+                val state = AppContainer.sessionRepository.session.value.state
+                if (!stopRequested && isRunning && shouldSpeakLabel(true, label, state)) {
+                    speaker.speak(label)
+                } else if (!shouldKeepRinging(state)) {
+                    break
+                }
+            }
+        }
     }
 
     private suspend fun resolveAlarmForSession(alarmId: Long): Alarm {
@@ -259,6 +431,54 @@ class AlarmRingingService : Service() {
             }.onFailure { error ->
                 AppLog.log("E", RINGING_TAG, "E_FGS_LAUNCH ${error.javaClass.simpleName}")
                 AlarmNotificationHelper.showBootRingingFallbackNotification(appCtx, alarmId)
+            }
+        }
+
+        suspend fun handleBackupMissionTimeout(context: Context) {
+            val appCtx = context.applicationContext
+            val session = AppContainer.sessionRepository.refresh()
+            if (session.state != SessionState.MISSION) return
+            val alarm = if (session.alarmId > 0L) {
+                withContext(Dispatchers.IO) { AppContainer.alarmRepository.getById(session.alarmId) }
+            } else {
+                null
+            }
+            val timeoutSec = effectiveMissionTimeoutSec(
+                alarm?.missionTimeoutSec ?: DEFAULT_MISSION_TIMEOUT_SEC,
+                session.ringReason,
+            )
+            val deadline = computeMissionDeadlineMs(
+                session.missionLastProgressAt,
+                MissionActivityClock.lastTouchMillis,
+                timeoutSec,
+            )
+            val now = System.currentTimeMillis()
+            if (isMissionTimedOut(now, deadline)) {
+                AppContainer.sessionRepository.apply(
+                    com.riseup.alarm.session.SessionEvent.MissionTimeoutReset(now),
+                )
+                MissionActivityClock.touch(now)
+                MissionUiBus.updateMuteStatus(muted = false, limitExhausted = false)
+                MissionUiBus.postTimeout()
+                vibrateTimeoutPulse(appCtx)
+                AppLog.log("W", RINGING_TAG, LOG_MISSION_TIMEOUT)
+                if (!isRunning) {
+                    start(appCtx, session.alarmId)
+                }
+            }
+        }
+
+        private fun vibrateTimeoutPulse(context: Context) {
+            val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+                manager.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            }
+            if (!vib.hasVibrator()) return
+            runCatching {
+                vib.vibrate(VibrationEffect.createOneShot(MISSION_TIMEOUT_VIBRATE_MS, VibrationEffect.DEFAULT_AMPLITUDE))
             }
         }
     }

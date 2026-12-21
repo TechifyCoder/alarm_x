@@ -1,6 +1,6 @@
 # Riseup
 
-Android app for Riseup (`com.riseup.alarm`, version `0.2.3`, versionCode `25`), built with Kotlin, Jetpack Compose, Material 3, Navigation 3, Room (KSP, database version `3`), kotlinx-serialization-json, DataStore Preferences, and WorkManager (`androidx.work:work-runtime-ktx:2.12.0`). Adds 15 per-alarm advanced columns via Room migration (with `1.json` untouched and `3.json` exported), validation rules, and the "Advanced" settings section with bottom sheets in Create/Edit. Values are saved only; ringing/snooze/lock/check behaviors arrive in later prompts.
+Android app for Riseup (`com.riseup.alarm`, version `0.2.6`, versionCode `28`), built with Kotlin, Jetpack Compose, Material 3, Navigation 3, Room (KSP, database version `3`), kotlinx-serialization-json, DataStore Preferences, and WorkManager (`androidx.work:work-runtime-ktx:2.12.0`). Adds optional snooze (off by default) with a persisted `SNOOZED` state, ringing-screen snooze button and remaining count, exact wake-up alarm via `AlarmManager.setAlarmClock`, silent `alarm_snooze` notification, `SnoozedScreen`, shield bypass, and boot recovery.
 
 ## Rules
 
@@ -10,7 +10,16 @@ Android app for Riseup (`com.riseup.alarm`, version `0.2.3`, versionCode `25`), 
 
 ## HOW TO TEST
 
-a. Update over the previous build. Expected: old alarms open fine with defaults.
-b. Open Advanced, change each row, Save, reopen. Expected: values kept.
-c. Enter an invalid value through the stepper limits. Expected: cannot exceed limits.
-d. Duplicate an alarm. Expected: copy has the same advanced values.
+a. Alarm with Snooze on, 1 minute, limit 2. Fire a test alarm. Expected: snooze button and "2 snoozes left".
+b. Tap Snooze. Expected: sound stops, snoozed screen, notification.
+c. Wait. Expected: rings again after 1 minute.
+d. Snooze twice. Expected: third ring has no snooze button.
+e. Swipe the app away while snoozed. Expected: still rings.
+f. Reboot while snoozed. Expected: rings on time.
+
+Verify wake lock and foreground service release while snoozed:
+
+```powershell
+adb shell dumpsys power | Select-String "riseup:ringing"
+adb shell dumpsys activity services com.riseup.alarm
+```

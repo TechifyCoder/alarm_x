@@ -1,12 +1,14 @@
 package com.riseup.alarm.missions
 
 import com.riseup.alarm.data.MissionConfig
+import com.riseup.alarm.engine.DEFAULT_MISSION_TIMEOUT_SEC
+import com.riseup.alarm.engine.MissionActivityClock
 import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-const val MATHS_IDLE_TIMEOUT_MS = 90_000L
+const val MATHS_IDLE_TIMEOUT_MS = DEFAULT_MISSION_TIMEOUT_SEC * 1_000L
 const val MATHS_SUBMIT_DEBOUNCE_MS = 300L
 const val MATHS_MAX_INPUT_LENGTH = 9
 const val MATHS_IDLE_VIBRATE_MS = 400L
@@ -75,7 +77,9 @@ class MathsMissionController(
         if (!digit.isDigit()) return
         val current = _state.value
         if (current.completed) return
-        lastActivityMs = clockMillis()
+        val now = clockMillis()
+        lastActivityMs = now
+        MissionActivityClock.touch(now)
         if (current.answerInput.length >= MATHS_MAX_INPUT_LENGTH) return
         _state.value = current.copy(
             answerInput = current.answerInput + digit,
@@ -86,7 +90,9 @@ class MathsMissionController(
     fun onDelete() {
         val current = _state.value
         if (current.completed) return
-        lastActivityMs = clockMillis()
+        val now = clockMillis()
+        lastActivityMs = now
+        MissionActivityClock.touch(now)
         if (current.answerInput.isEmpty()) return
         _state.value = current.copy(
             answerInput = current.answerInput.dropLast(1),
@@ -103,6 +109,7 @@ class MathsMissionController(
         }
         lastSubmitMs = now
         lastActivityMs = now
+        MissionActivityClock.touch(now)
 
         val parsed = current.answerInput.toIntOrNull()
         if (parsed != null && parsed == current.problem.answer) {

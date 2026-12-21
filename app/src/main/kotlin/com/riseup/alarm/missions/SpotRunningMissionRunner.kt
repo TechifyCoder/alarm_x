@@ -112,6 +112,7 @@ fun SpotRunningMissionRunner(
             onProgress = onProgress,
             onComplete = onComplete,
             onVibrateRestart = { vibrateSpotOnce(context, SPOT_IDLE_VIBRATE_MS) },
+            enableLocalIdleReset = false,
         )
     }
 

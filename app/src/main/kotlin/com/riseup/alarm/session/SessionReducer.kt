@@ -14,8 +14,10 @@ private val ACTIVE_STATES: Set<SessionState> = setOf(
 sealed interface SessionEvent {
     data class Fire(val alarmId: Long, val now: Long) : SessionEvent
     data object StartMission : SessionEvent
-    data class MissionProgress(val json: String) : SessionEvent
-    data class MissionDone(val isLast: Boolean) : SessionEvent
+    data class StartMissionAt(val now: Long, val usedMute: Boolean = false) : SessionEvent
+    data class MissionProgress(val json: String, val now: Long = 0L) : SessionEvent
+    data class MissionDone(val isLast: Boolean, val now: Long = 0L) : SessionEvent
+    data class MissionTimeoutReset(val now: Long) : SessionEvent
     data class StartPrep(val prepEndsAt: Long) : SessionEvent
     data class StartMonitor(val monitorEndsAt: Long) : SessionEvent
     data class Relapse(val now: Long) : SessionEvent
@@ -23,14 +25,19 @@ sealed interface SessionEvent {
     data object Finish : SessionEvent
     data class EmergencyExit(val beyondLimit: Boolean) : SessionEvent
     data object BootInterrupted : SessionEvent
+    data class AutoDismiss(val now: Long) : SessionEvent
+    data class Snooze(val now: Long, val until: Long) : SessionEvent
+    data class SnoozeEnd(val now: Long) : SessionEvent
     data object Clear : SessionEvent
 
     val logName: String
         get() = when (this) {
             is Fire -> "Fire"
             StartMission -> "StartMission"
+            is StartMissionAt -> "StartMission"
             is MissionProgress -> "MissionProgress"
             is MissionDone -> "MissionDone"
+            is MissionTimeoutReset -> "MissionTimeoutReset"
             is StartPrep -> "StartPrep"
             is StartMonitor -> "StartMonitor"
             is Relapse -> "Relapse"
@@ -38,6 +45,9 @@ sealed interface SessionEvent {
             Finish -> "Finish"
             is EmergencyExit -> "EmergencyExit"
             BootInterrupted -> "BootInterrupted"
+            is AutoDismiss -> "AutoDismiss"
+            is Snooze -> "Snooze"
+            is SnoozeEnd -> "SnoozeEnd"
             Clear -> "Clear"
         }
 }
@@ -57,20 +67,26 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
     val state = current.state
 
     return when (event) {
-        is SessionEvent.Fire -> when (state) {
-            SessionState.IDLE,
-            SessionState.COMPLETED,
-            SessionState.INTERRUPTED,
+        is SessionEvent.Fire -> when {
+            state == SessionState.IDLE ||
+                state == SessionState.COMPLETED ||
+                state == SessionState.INTERRUPTED ||
+                (state == SessionState.SNOOZED && event.alarmId != current.alarmId)
             -> SessionReduction.Ok(
                 AlarmSession(
                     alarmId = event.alarmId,
                     state = SessionState.RINGING,
                     firedAt = event.now,
+                    ringStartedAt = event.now,
+                    missionLastProgressAt = 0L,
+                    muteCount = 0,
                     missionIndex = 0,
                     missionProgressJson = "",
                     prepEndsAt = 0L,
                     monitorEndsAt = 0L,
                     relapseCount = 0,
+                    snoozeCount = 0,
+                    snoozeUntil = 0L,
                     ringReason = RingReason.ALARM,
                     endReason = EndReason.NONE,
                     emergencyBeyondLimit = false,
@@ -86,12 +102,26 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
                 SessionReduction.Rejected(ERROR_ILLEGAL_TRANSITION)
             }
 
+        is SessionEvent.StartMissionAt ->
+            if (state == SessionState.RINGING) {
+                SessionReduction.Ok(
+                    current.copy(
+                        state = SessionState.MISSION,
+                        missionLastProgressAt = event.now,
+                        muteCount = if (event.usedMute) current.muteCount + 1 else current.muteCount,
+                    ),
+                )
+            } else {
+                SessionReduction.Rejected(ERROR_ILLEGAL_TRANSITION)
+            }
+
         is SessionEvent.MissionProgress ->
             if (state == SessionState.MISSION) {
                 SessionReduction.Ok(
                     current.copy(
                         state = SessionState.MISSION,
                         missionProgressJson = event.json,
+                        missionLastProgressAt = if (event.now > 0L) event.now else current.missionLastProgressAt,
                     ),
                 )
             } else {
@@ -100,12 +130,14 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
 
         is SessionEvent.MissionDone ->
             if (state == SessionState.MISSION) {
+                val updatedProgressAt = if (event.now > 0L) event.now else current.missionLastProgressAt
                 if (!event.isLast) {
                     SessionReduction.Ok(
                         current.copy(
                             state = SessionState.MISSION,
                             missionIndex = current.missionIndex + 1,
                             missionProgressJson = "",
+                            missionLastProgressAt = updatedProgressAt,
                         ),
                     )
                 } else {
@@ -113,9 +145,23 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
                         current.copy(
                             state = SessionState.MISSIONS_DONE,
                             missionProgressJson = "",
+                            missionLastProgressAt = updatedProgressAt,
                         ),
                     )
                 }
+            } else {
+                SessionReduction.Rejected(ERROR_ILLEGAL_TRANSITION)
+            }
+
+        is SessionEvent.MissionTimeoutReset ->
+            if (state == SessionState.MISSION) {
+                SessionReduction.Ok(
+                    current.copy(
+                        state = SessionState.MISSION,
+                        missionProgressJson = "",
+                        missionLastProgressAt = event.now,
+                    ),
+                )
             } else {
                 SessionReduction.Rejected(ERROR_ILLEGAL_TRANSITION)
             }
@@ -162,6 +208,9 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
                     current.copy(
                         state = SessionState.RINGING,
                         firedAt = event.now,
+                        ringStartedAt = event.now,
+                        missionLastProgressAt = 0L,
+                        muteCount = 0,
                         ringReason = RingReason.RELAPSE,
                         relapseCount = current.relapseCount + 1,
                         missionIndex = 0,
@@ -187,7 +236,7 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
             }
 
         is SessionEvent.EmergencyExit ->
-            if (state in ACTIVE_STATES) {
+            if (state in ACTIVE_STATES || state == SessionState.SNOOZED) {
                 SessionReduction.Ok(
                     current.copy(
                         state = SessionState.COMPLETED,
@@ -205,6 +254,44 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
                     current.copy(
                         state = SessionState.INTERRUPTED,
                         endReason = EndReason.BOOT_INTERRUPTED,
+                    ),
+                )
+            } else {
+                SessionReduction.Rejected(ERROR_ILLEGAL_TRANSITION)
+            }
+
+        is SessionEvent.AutoDismiss ->
+            if (state == SessionState.RINGING) {
+                SessionReduction.Ok(
+                    current.copy(
+                        state = SessionState.COMPLETED,
+                        endReason = EndReason.AUTO_DISMISSED,
+                    ),
+                )
+            } else {
+                SessionReduction.Rejected(ERROR_ILLEGAL_TRANSITION)
+            }
+
+        is SessionEvent.Snooze ->
+            if (state == SessionState.RINGING) {
+                SessionReduction.Ok(
+                    current.copy(
+                        state = SessionState.SNOOZED,
+                        snoozeCount = current.snoozeCount + 1,
+                        snoozeUntil = event.until,
+                    ),
+                )
+            } else {
+                SessionReduction.Rejected(ERROR_ILLEGAL_TRANSITION)
+            }
+
+        is SessionEvent.SnoozeEnd ->
+            if (state == SessionState.SNOOZED) {
+                SessionReduction.Ok(
+                    current.copy(
+                        state = SessionState.RINGING,
+                        ringStartedAt = event.now,
+                        snoozeUntil = 0L,
                     ),
                 )
             } else {

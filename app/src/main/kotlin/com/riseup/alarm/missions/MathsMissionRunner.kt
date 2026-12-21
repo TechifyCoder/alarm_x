@@ -82,13 +82,6 @@ fun MathsMissionRunner(
         }
     }
 
-    LaunchedEffect(controller) {
-        while (true) {
-            delay(1_000L)
-            controller.checkIdle()
-        }
-    }
-
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space16),

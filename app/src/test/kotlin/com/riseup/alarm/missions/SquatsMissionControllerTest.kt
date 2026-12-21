@@ -122,19 +122,20 @@ class SquatsMissionControllerTest {
         )
         assertEquals(3, controller.state.value.completedReps)
 
-        // Rejected reps do NOT reset the 90 s timer for counted reps.
-        now += 50_000L
+        // Rejected reps do NOT reset the alarm.missionTimeoutSec timer (default 40 s).
+        val timeoutMs = com.riseup.alarm.data.Alarm(hour = 6, minute = 0, missionsJson = "[]", createdAt = 0L).missionTimeoutSec * 1_000L
+        now += 20_000L
         buildSquatTrace(startMs = now, durationMs = 900L).forEach { s ->
             controller.onSensorSample(s.tMs, s.aV, s.gyro, s.tilt)
         }
         assertEquals(SquatsHint.TOO_FAST, controller.state.value.hint)
 
-        now = 99_999L
+        now = 10_000L + timeoutMs - 1L
         assertFalse(controller.checkIdle(now))
         assertEquals(3, controller.state.value.completedReps)
         assertEquals(0, vibrated)
 
-        now = 100_000L
+        now = 10_000L + timeoutMs
         assertTrue(controller.checkIdle(now))
         assertEquals(0, controller.state.value.completedReps)
         assertEquals(SquatsHint.RESTARTED, controller.state.value.hint)

@@ -16,6 +16,7 @@ object RiseupRoutes {
     const val SETUP_WIZARD = "setup_wizard"
     const val SHIELD_GUIDE = "shield_guide"
     const val RINGING = "ringing"
+    const val SNOOZED = "snoozed"
     const val MISSION_PLACEHOLDER = "mission_placeholder"
     const val MISSIONS_DONE = "missions_done"
     const val PREP = "prep"
@@ -52,6 +53,9 @@ data object ShieldGuideRoute : NavKey
 
 @Serializable
 data object RingingRoute : NavKey
+
+@Serializable
+data object SnoozedRoute : NavKey
 
 @Serializable
 data object MissionPlaceholderRoute : NavKey

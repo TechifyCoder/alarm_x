@@ -2,6 +2,8 @@ package com.riseup.alarm.missions
 
 import com.riseup.alarm.data.MissionConfig
 import com.riseup.alarm.diag.DevConfig
+import com.riseup.alarm.engine.DEFAULT_MISSION_TIMEOUT_SEC
+import com.riseup.alarm.engine.MissionActivityClock
 import com.riseup.alarm.sensors.SensorTypeKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -9,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-const val SQUATS_IDLE_TIMEOUT_MS = 90_000L
+const val SQUATS_IDLE_TIMEOUT_MS = DEFAULT_MISSION_TIMEOUT_SEC * 1_000L
 const val SQUATS_IDLE_VIBRATE_MS = 400L
 
 @Serializable
@@ -145,6 +147,7 @@ class SquatsMissionController(
             is SquatEvent.RepCounted -> {
                 val now = clockMillis()
                 lastCountedRepMs = now
+                MissionActivityClock.touch(now)
                 if (!current.calibrated) {
                     val calibratedThreshold = calibratedSquatThreshold(event.minExcursionPeak)
                     detector.setThreshold(calibratedThreshold)

@@ -7,6 +7,8 @@ import com.riseup.alarm.data.AlarmRepository
 import com.riseup.alarm.data.MissionConfig
 import com.riseup.alarm.data.decodeMissions
 import com.riseup.alarm.diag.AppLog
+import com.riseup.alarm.engine.MissionActivityClock
+import com.riseup.alarm.engine.MissionUiBus
 import com.riseup.alarm.engine.SELF_TEST_ALARM_ID
 import com.riseup.alarm.session.AlarmSession
 import com.riseup.alarm.session.RingReason
@@ -94,8 +96,11 @@ class MissionHostViewModel(
     }
 
     fun onProgress(json: String) {
+        val now = System.currentTimeMillis()
+        MissionActivityClock.touch(now)
+        MissionUiBus.clearTimeoutMessage()
         viewModelScope.launch(ioDispatcher) {
-            sessionRepository.apply(SessionEvent.MissionProgress(json))
+            sessionRepository.apply(SessionEvent.MissionProgress(json, now = now))
         }
     }
 
@@ -112,7 +117,9 @@ class MissionHostViewModel(
         completedIndex = current.missionIndex
         val isLast = current.missionIndex >= current.missions.lastIndex
 
-        val reduction = sessionRepository.apply(SessionEvent.MissionDone(isLast = isLast))
+        val reduction = sessionRepository.apply(
+            SessionEvent.MissionDone(isLast = isLast, now = System.currentTimeMillis()),
+        )
         if (reduction is SessionReduction.Ok &&
             reduction.session.state == SessionState.MISSIONS_DONE &&
             reduction.session.ringReason == RingReason.RELAPSE

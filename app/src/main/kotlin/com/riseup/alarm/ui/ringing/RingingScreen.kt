@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -49,7 +51,11 @@ import com.riseup.alarm.R
 import com.riseup.alarm.data.decodeMissions
 import com.riseup.alarm.engine.SELF_TEST_ALARM_ID
 import com.riseup.alarm.engine.TEST_ALARM_ID
+import com.riseup.alarm.engine.canSnooze
 import com.riseup.alarm.engine.missionCounterIndices
+import com.riseup.alarm.engine.remainingSnoozes
+import com.riseup.alarm.engine.shouldMuteOnMissionStart
+import com.riseup.alarm.engine.MissionActivityClock
 import com.riseup.alarm.session.AlarmSession
 import com.riseup.alarm.session.RingReason
 import com.riseup.alarm.session.SessionEvent
@@ -131,7 +137,11 @@ fun RingingScreen(
         mutableIntStateOf(local.minute)
     }
     var starting by remember { mutableStateOf(false) }
+    var snoozing by remember { mutableStateOf(false) }
     var showEmergencySheet by remember { mutableStateOf(false) }
+    var snoozeEnabled by remember(session.alarmId) { mutableStateOf(false) }
+    var snoozeMinutes by remember(session.alarmId) { mutableIntStateOf(5) }
+    var snoozeLimit by remember(session.alarmId) { mutableIntStateOf(3) }
 
     LaunchedEffect(session.alarmId, session.ringReason) {
         if (session.alarmId > 0L) {
@@ -145,9 +155,22 @@ fun RingingScreen(
                 displayHour = alarm.hour
                 displayMinute = alarm.minute
                 totalMissions = decodeMissions(alarm.missionsJson).size.coerceAtLeast(1)
+                snoozeEnabled = alarm.snoozeEnabled
+                snoozeMinutes = alarm.snoozeMinutes
+                snoozeLimit = alarm.snoozeLimit
             }
         }
     }
+
+    val showSnoozeButton = canSnooze(
+        snoozeEnabled = snoozeEnabled,
+        snoozeLimit = snoozeLimit,
+        snoozeCount = session.snoozeCount,
+    )
+    val snoozesLeft = remainingSnoozes(
+        snoozeLimit = snoozeLimit,
+        snoozeCount = session.snoozeCount,
+    )
 
     val (currentIndex, safeTotal) = remember(session.missionIndex, totalMissions) {
         missionCounterIndices(session.missionIndex, totalMissions)
@@ -228,30 +251,90 @@ fun RingingScreen(
             textAlign = TextAlign.Center,
         )
 
-        Button(
-            onClick = {
-                if (!starting) {
-                    starting = true
-                    scope.launch {
-                        AppContainer.sessionRepository.apply(SessionEvent.StartMission)
-                        starting = false
-                    }
-                }
-            },
-            enabled = !starting,
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 56.dp),
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = colors.accent,
-                contentColor = colors.onAccent,
-            ),
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space12),
         ) {
-            Text(
-                text = stringResource(R.string.ringing_start_mission),
-                style = MaterialTheme.typography.bodyLarge,
-            )
+            Button(
+                onClick = {
+                    if (!starting && !snoozing) {
+                        starting = true
+                        scope.launch {
+                            val now = System.currentTimeMillis()
+                            val alarm = if (session.alarmId > 0L) {
+                                withContext(Dispatchers.IO) {
+                                    AppContainer.alarmRepository.getById(session.alarmId)
+                                }
+                            } else {
+                                null
+                            }
+                            val useMute = alarm != null && shouldMuteOnMissionStart(
+                                muteDuringMission = alarm.muteDuringMission,
+                                maxMuteCount = alarm.maxMuteCount,
+                                currentMuteCount = session.muteCount,
+                            )
+                            MissionActivityClock.touch(now)
+                            AppContainer.sessionRepository.apply(
+                                SessionEvent.StartMissionAt(now = now, usedMute = useMute),
+                            )
+                            starting = false
+                        }
+                    }
+                },
+                enabled = !starting && !snoozing,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 56.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.accent,
+                    contentColor = colors.onAccent,
+                ),
+            ) {
+                Text(
+                    text = stringResource(R.string.ringing_start_mission),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+
+            if (showSnoozeButton) {
+                OutlinedButton(
+                    onClick = {
+                        if (!starting && !snoozing) {
+                            snoozing = true
+                            scope.launch {
+                                AppContainer.snoozeCoordinator.snoozeCurrentAlarm(snoozeMinutes)
+                                snoozing = false
+                            }
+                        }
+                    },
+                    enabled = !starting && !snoozing,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 56.dp),
+                    shape = CircleShape,
+                    border = BorderStroke(width = 1.dp, color = colors.outline),
+                ) {
+                    Text(
+                        text = stringResource(R.string.ringing_snooze_button, snoozeMinutes),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.textPrimary,
+                    )
+                }
+                if (snoozesLeft != null) {
+                    Text(
+                        text = if (snoozesLeft == 1) {
+                            stringResource(R.string.ringing_snooze_left_one)
+                        } else {
+                            stringResource(R.string.ringing_snooze_left_many, snoozesLeft)
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.textMuted,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
         }
 
         Text(

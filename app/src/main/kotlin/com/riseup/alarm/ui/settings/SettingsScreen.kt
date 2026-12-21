@@ -47,11 +47,13 @@ import com.riseup.alarm.data.SettingsStore
 import com.riseup.alarm.data.UserSettings
 import com.riseup.alarm.diag.AppLog
 import com.riseup.alarm.engine.AlarmAudioPlayer
+import com.riseup.alarm.engine.AlarmRingingService
 import com.riseup.alarm.engine.AlarmWatchdogRunner
 import com.riseup.alarm.engine.AlarmWatchdogScheduler
 import com.riseup.alarm.engine.INACTIVITY_LIMIT_MAX
 import com.riseup.alarm.engine.INACTIVITY_LIMIT_MIN
 import com.riseup.alarm.engine.MonitorPrefs
+import com.riseup.alarm.engine.RingingDebugOverrides
 import com.riseup.alarm.engine.SCREEN_OFF_LIMIT_MAX
 import com.riseup.alarm.engine.SCREEN_OFF_LIMIT_MIN
 import com.riseup.alarm.engine.STUDY_SESSION_LENGTH_OPTIONS
@@ -568,6 +570,8 @@ fun SettingsScreen(
                     val scope = rememberCoroutineScope()
                     var previewRunning by remember { mutableStateOf(false) }
                     val testScheduledMessage = stringResource(R.string.developer_test_alarm_scheduled)
+                    val testNowMessage = stringResource(R.string.developer_test_now_started)
+                    val extraLoud10sMessage = stringResource(R.string.developer_extra_loud_10s_done)
                     val previewAudioMessage = stringResource(R.string.developer_preview_audio_started)
                     val forceFinishMessage = stringResource(R.string.developer_force_finish_done)
                     val cancelledPendingMessage = stringResource(R.string.developer_cancelled_pending_done)
@@ -630,6 +634,55 @@ fun SettingsScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.developer_fire_test_alarm),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textPrimary,
+                        )
+                        ChevronRightOutlineIcon(tint = colors.textMuted)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable {
+                                val appCtx = context.applicationContext
+                                scope.launch {
+                                    val now = System.currentTimeMillis()
+                                    val res = AppContainer.sessionRepository.apply(
+                                        SessionEvent.Fire(alarmId = TEST_ALARM_ID, now = now),
+                                    )
+                                    if (res is SessionReduction.Ok) {
+                                        AlarmRingingService.start(appCtx, TEST_ALARM_ID)
+                                    }
+                                }
+                                Toast.makeText(context, testNowMessage, Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(vertical = RiseupSpacing.Space8),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.developer_fire_test_now_full),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textPrimary,
+                        )
+                        ChevronRightOutlineIcon(tint = colors.textMuted)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable {
+                                RingingDebugOverrides.setNextExtraLoudSeconds(10)
+                                Toast.makeText(context, extraLoud10sMessage, Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(vertical = RiseupSpacing.Space8),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.developer_extra_loud_10s_override),
                             style = MaterialTheme.typography.bodyLarge,
                             color = colors.textPrimary,
                         )

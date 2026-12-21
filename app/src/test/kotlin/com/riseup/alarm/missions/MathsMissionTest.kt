@@ -141,7 +141,9 @@ class MathsMissionTest {
         assertTrue(controller.onSubmit())
         assertEquals(1, controller.state.value.solved)
 
-        now += 89_999L
+        // Updated from 90 s fixed timeout to alarm.missionTimeoutSec (default 40 s)
+        val timeoutMs = com.riseup.alarm.data.Alarm(hour = 6, minute = 0, missionsJson = "[]", createdAt = 0L).missionTimeoutSec * 1_000L
+        now += timeoutMs - 1L
         assertFalse(controller.checkIdle(now))
         assertEquals(1, controller.state.value.solved)
         assertEquals(0, vibrated)

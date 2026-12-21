@@ -128,6 +128,7 @@ fun StraightRunningMissionRunner(
             onProgress = onProgress,
             onComplete = onComplete,
             onVibrateRestart = { vibrateStraightOnce(context, STRAIGHT_IDLE_VIBRATE_MS) },
+            enableLocalIdleReset = false,
         )
     }
 

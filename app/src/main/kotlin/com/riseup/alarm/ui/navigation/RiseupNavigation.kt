@@ -49,6 +49,7 @@ import com.riseup.alarm.ui.ringing.MissionsDoneScreen
 import com.riseup.alarm.ui.ringing.MonitorStatusScreen
 import com.riseup.alarm.ui.ringing.PrepScreen
 import com.riseup.alarm.ui.ringing.RingingScreen
+import com.riseup.alarm.ui.ringing.SnoozedScreen
 import com.riseup.alarm.ui.ringing.WakeupCheckScreen
 import com.riseup.alarm.ui.screens.OnboardingScreen
 import com.riseup.alarm.ui.settings.DiagnosticsScreen
@@ -81,6 +82,12 @@ fun RiseupNavigation(
                 if (backStack.lastOrNull() != RingingRoute) {
                     backStack.clear()
                     backStack.add(RingingRoute)
+                }
+            }
+            SessionState.SNOOZED -> {
+                if (backStack.lastOrNull() != SnoozedRoute) {
+                    backStack.clear()
+                    backStack.add(SnoozedRoute)
                 }
             }
             SessionState.MISSION -> {
@@ -122,6 +129,7 @@ fun RiseupNavigation(
                     session.endReason == EndReason.DONE
                 if (!keepCompleteScreen && (
                         last == RingingRoute ||
+                            last == SnoozedRoute ||
                             last == MissionPlaceholderRoute ||
                             last == MissionsDoneRoute ||
                             last == PrepRoute ||
@@ -309,6 +317,9 @@ fun RiseupNavigation(
                 }
                 entry<RingingRoute> {
                     RingingScreen(session = session)
+                }
+                entry<SnoozedRoute> {
+                    SnoozedScreen(session = session)
                 }
                 entry<MissionPlaceholderRoute> {
                     MissionHostScreen(session = session)

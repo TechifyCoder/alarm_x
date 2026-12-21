@@ -3,6 +3,8 @@ package com.riseup.alarm.missions
 import com.riseup.alarm.data.MissionConfig
 import com.riseup.alarm.data.SettingsStore
 import com.riseup.alarm.diag.DevConfig
+import com.riseup.alarm.engine.DEFAULT_MISSION_TIMEOUT_SEC
+import com.riseup.alarm.engine.MissionActivityClock
 import com.riseup.alarm.sensors.AccelStepFallbackDetector
 import com.riseup.alarm.sensors.CadenceWindow
 import com.riseup.alarm.sensors.HeadingProvider
@@ -17,7 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-const val STRAIGHT_IDLE_TIMEOUT_MS = 90_000L
+const val STRAIGHT_IDLE_TIMEOUT_MS = DEFAULT_MISSION_TIMEOUT_SEC * 1_000L
 const val STRAIGHT_IDLE_VIBRATE_MS = 400L
 const val STRAIGHT_PROGRESS_SAVE_INTERVAL = 5
 
@@ -71,6 +73,7 @@ class StraightRunningController(
     private val onComplete: () -> Unit,
     private val onVibrateRestart: () -> Unit = {},
     private val clockMillis: () -> Long = System::currentTimeMillis,
+    private val enableLocalIdleReset: Boolean = true,
 ) {
     private val safeTargetMeters = config.targetMeters.coerceAtLeast(1)
     private val safeDevConfig = devConfig.clamped()
@@ -229,7 +232,7 @@ class StraightRunningController(
         val afterFlush = _state.value
         if (afterFlush.completed) return false
 
-        if ((nowMs - lastAcceptedClockMs) >= STRAIGHT_IDLE_TIMEOUT_MS) {
+        if (enableLocalIdleReset && (nowMs - lastAcceptedClockMs) >= STRAIGHT_IDLE_TIMEOUT_MS) {
             lastAcceptedClockMs = nowMs
             stepFilter.reset()
             cadenceWindow.reset()
@@ -262,7 +265,9 @@ class StraightRunningController(
         if (current.completed) return
 
         for (stepTs in accepted) {
-            lastAcceptedClockMs = clockMillis()
+            val touchNow = clockMillis()
+            lastAcceptedClockMs = touchNow
+            MissionActivityClock.touch(touchNow)
             cadenceWindow.recordStep(stepTs)
             val smoothedHeading = headingProvider.sampleAtAcceptedStep(safeDevConfig.headingSmoothSteps)
             pdrTracker.recordStep(smoothedHeading)

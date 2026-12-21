@@ -43,6 +43,10 @@ class AlarmAudioPlayer(
     private val lock = Any()
     private var isStarted = false
     private var isPaused = false
+    private var isMuted = false
+    private var duckFactor = 1.0f
+    private var currentMode = AudioMode.NORMAL
+    private var currentAlarm: Alarm? = null
     private var lastVolumeLevel = RAMP_START_VOLUME
     private var mediaPlayer: MediaPlayer? = null
     private var audioTrack: AudioTrack? = null
@@ -50,17 +54,31 @@ class AlarmAudioPlayer(
     private var rampJob: Job? = null
     private var vibrator: Vibrator? = null
 
-    fun start(alarm: Alarm) {
+    fun start(alarm: Alarm, initialMode: AudioMode = AudioMode.NORMAL) {
         synchronized(lock) {
             if (isStarted) return
             isStarted = true
             isPaused = false
+            isMuted = false
+            duckFactor = 1.0f
+            currentMode = initialMode
+            currentAlarm = alarm
         }
 
         requestAlarmAudioFocus()
         ensureStreamAlarmAtMax()
 
-        val initialVolume = computeRampVolume(elapsedMs = 0L, rampVolume = alarm.rampVolume)
+        if (initialMode == AudioMode.EXTRA_LOUD) {
+            startSirenOutput(alarm)
+            AppLog.log("I", AUDIO_TAG, "audio mode=EXTRA_LOUD")
+            return
+        }
+
+        val initialVolume = computeConfigurableRampVolume(
+            elapsedMs = 0L,
+            rampVolume = alarm.rampVolume,
+            rampSeconds = alarm.rampSeconds,
+        )
         val candidates = buildSourceCandidates(alarm.ringtoneUri, initialVolume)
         val selected = selectFirstPlayableSource(
             candidates = candidates,
@@ -86,10 +104,121 @@ class AlarmAudioPlayer(
             null -> AppLog.log("E", AUDIO_TAG, "E_AUDIO_NO_SOURCE")
         }
 
-        startVolumeRamp(alarm.rampVolume)
+        startVolumeRamp(alarm.rampVolume, alarm.rampSeconds)
 
         if (alarm.vibrate) {
-            startVibration()
+            startVibration(ALARM_VIBRATION_PATTERN)
+        }
+    }
+
+    fun setMode(mode: AudioMode) {
+        val alarm: Alarm?
+        synchronized(lock) {
+            if (!isStarted || currentMode == mode) return
+            currentMode = mode
+            alarm = currentAlarm
+        }
+        if (mode == AudioMode.EXTRA_LOUD && alarm != null) {
+            switchToExtraLoud(alarm)
+        }
+    }
+
+    fun setMuted(muted: Boolean) {
+        val targetLevel: Float
+        val vibToCancel: Vibrator?
+        val alarm: Alarm?
+        val mode: AudioMode
+        val shouldVibrate: Boolean
+        synchronized(lock) {
+            if (isMuted == muted) return
+            isMuted = muted
+            targetLevel = lastVolumeLevel
+            alarm = currentAlarm
+            mode = currentMode
+            if (muted) {
+                vibToCancel = vibrator
+                vibrator = null
+                shouldVibrate = false
+            } else {
+                vibToCancel = null
+                shouldVibrate = isStarted && !isPaused && alarm?.vibrate == true
+            }
+        }
+        runCatching { vibToCancel?.cancel() }
+        applyEffectiveVolume(targetLevel)
+        if (shouldVibrate) {
+            val pattern = if (mode == AudioMode.EXTRA_LOUD) {
+                EXTRA_LOUD_VIBRATION_PATTERN
+            } else {
+                ALARM_VIBRATION_PATTERN
+            }
+            startVibration(pattern)
+        }
+    }
+
+    fun setDucking(ducked: Boolean) {
+        val nextFactor = if (ducked) DUCK_VOLUME_FACTOR else 1.0f
+        val targetLevel: Float
+        synchronized(lock) {
+            if (duckFactor == nextFactor) return
+            duckFactor = nextFactor
+            targetLevel = lastVolumeLevel
+        }
+        applyEffectiveVolume(targetLevel)
+    }
+
+    private fun switchToExtraLoud(alarm: Alarm) {
+        val playerToRelease: MediaPlayer?
+        val trackToRelease: AudioTrack?
+        val jobToCancel: Job?
+        val vibToCancel: Vibrator?
+        synchronized(lock) {
+            jobToCancel = rampJob
+            rampJob = null
+            playerToRelease = mediaPlayer
+            mediaPlayer = null
+            trackToRelease = audioTrack
+            audioTrack = null
+            vibToCancel = vibrator
+            vibrator = null
+            lastVolumeLevel = RAMP_END_VOLUME
+        }
+        jobToCancel?.cancel()
+        if (playerToRelease != null) {
+            runCatching { if (playerToRelease.isPlaying) playerToRelease.stop() }
+            runCatching { playerToRelease.release() }
+        }
+        if (trackToRelease != null) {
+            runCatching { trackToRelease.pause() }
+            runCatching { trackToRelease.flush() }
+            runCatching { trackToRelease.stop() }
+            runCatching { trackToRelease.release() }
+        }
+        runCatching { vibToCancel?.cancel() }
+
+        ensureStreamAlarmAtMax()
+        startSirenOutput(alarm)
+        AppLog.log("I", AUDIO_TAG, "audio mode=EXTRA_LOUD")
+    }
+
+    private fun startSirenOutput(alarm: Alarm) {
+        val effectiveVol = synchronized(lock) {
+            lastVolumeLevel = RAMP_END_VOLUME
+            if (isMuted) 0f else RAMP_END_VOLUME * duckFactor
+        }
+        val paused = synchronized(lock) { isPaused }
+        val sirenTrack = runCatching { createSirenAudioTrack(effectiveVol) }
+            .onFailure { error -> AppLog.log("E", AUDIO_TAG, "E_SIREN_CREATE ${error.javaClass.simpleName}") }
+            .getOrNull()
+        if (sirenTrack != null) {
+            synchronized(lock) { audioTrack = sirenTrack }
+            if (!paused) {
+                runCatching { sirenTrack.play() }
+                    .onFailure { error -> AppLog.log("E", AUDIO_TAG, "E_SIREN_START ${error.javaClass.simpleName}") }
+            }
+        }
+        if (alarm.vibrate && !paused) {
+            startVibration(EXTRA_LOUD_VIBRATION_PATTERN)
         }
     }
 
@@ -119,12 +248,14 @@ class AlarmAudioPlayer(
         val player: MediaPlayer?
         val track: AudioTrack?
         val vol: Float
+        val mode: AudioMode
         synchronized(lock) {
             if (!isStarted || !isPaused) return
             isPaused = false
             player = mediaPlayer
             track = audioTrack
-            vol = lastVolumeLevel
+            vol = if (isMuted) 0f else lastVolumeLevel * duckFactor
+            mode = currentMode
         }
         ensureStreamAlarmAtMax()
         var resumed = false
@@ -143,13 +274,18 @@ class AlarmAudioPlayer(
         }
         if (resumed) {
             if (alarm.vibrate) {
-                startVibration()
+                val pattern = if (mode == AudioMode.EXTRA_LOUD) {
+                    EXTRA_LOUD_VIBRATION_PATTERN
+                } else {
+                    ALARM_VIBRATION_PATTERN
+                }
+                startVibration(pattern)
             }
             AppLog.log("I", AUDIO_TAG, "audio resumed after mission pause")
         } else {
             AppLog.log("W", AUDIO_TAG, "audio resume fallback restarting")
             stop()
-            start(alarm)
+            start(alarm, initialMode = mode)
         }
     }
 
@@ -166,6 +302,10 @@ class AlarmAudioPlayer(
             }
             isStarted = false
             isPaused = false
+            isMuted = false
+            duckFactor = 1.0f
+            currentMode = AudioMode.NORMAL
+            currentAlarm = null
             jobToCancel = rampJob
             rampJob = null
             playerToRelease = mediaPlayer
@@ -279,8 +419,13 @@ class AlarmAudioPlayer(
         }
     }
 
-    private fun createBeepAudioTrack(initialVolume: Float): AudioTrack {
-        val pcm = generateSquareWaveBeepPcm()
+    private fun createBeepAudioTrack(initialVolume: Float): AudioTrack =
+        createLoopingPcmAudioTrack(generateSquareWaveBeepPcm(), initialVolume)
+
+    private fun createSirenAudioTrack(initialVolume: Float): AudioTrack =
+        createLoopingPcmAudioTrack(generateSirenSweepPcm(), initialVolume)
+
+    private fun createLoopingPcmAudioTrack(pcm: ShortArray, initialVolume: Float): AudioTrack {
         val byteCount = pcm.size * 2
         val format = AudioFormat.Builder()
             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
@@ -337,12 +482,13 @@ class AlarmAudioPlayer(
         }
     }
 
-    private fun startVolumeRamp(rampVolume: Boolean) {
+    private fun startVolumeRamp(rampVolume: Boolean, rampSeconds: Int) {
         if (!rampVolume) {
             applyCurrentVolume(RAMP_END_VOLUME)
             AppLog.log("I", AUDIO_TAG, formatRampLog(RAMP_END_VOLUME, 0L))
             return
         }
+        val durationMs = rampSeconds.coerceIn(15, 600).toLong() * 1_000L
         val startMs = clockMillis()
         applyCurrentVolume(RAMP_START_VOLUME)
         AppLog.log("I", AUDIO_TAG, formatRampLog(RAMP_START_VOLUME, 0L))
@@ -352,9 +498,13 @@ class AlarmAudioPlayer(
             while (isActive) {
                 delay(RAMP_STEP_MS)
                 val elapsed = (clockMillis() - startMs).coerceAtLeast(0L)
-                val level = computeRampVolume(elapsed, rampVolume = true)
+                val level = computeConfigurableRampVolume(
+                    elapsedMs = elapsed,
+                    rampVolume = true,
+                    rampSeconds = rampSeconds,
+                )
                 applyCurrentVolume(level)
-                if (elapsed >= RAMP_DURATION_MS) {
+                if (elapsed >= durationMs) {
                     AppLog.log("I", AUDIO_TAG, formatRampLog(RAMP_END_VOLUME, elapsed))
                     break
                 } else if (elapsed - lastLoggedElapsed >= RAMP_LOG_INTERVAL_MS) {
@@ -367,25 +517,33 @@ class AlarmAudioPlayer(
     }
 
     private fun applyCurrentVolume(level: Float) {
+        synchronized(lock) {
+            lastVolumeLevel = level
+        }
+        applyEffectiveVolume(level)
+    }
+
+    private fun applyEffectiveVolume(baseLevel: Float) {
         val player: MediaPlayer?
         val track: AudioTrack?
         val paused: Boolean
+        val effective: Float
         synchronized(lock) {
-            lastVolumeLevel = level
             paused = isPaused
+            effective = if (isMuted) 0f else baseLevel * duckFactor
             player = mediaPlayer
             track = audioTrack
         }
         if (paused) return
         if (player != null) {
-            runCatching { player.setVolume(level, level) }
+            runCatching { player.setVolume(effective, effective) }
         }
         if (track != null) {
-            runCatching { track.setVolume(level) }
+            runCatching { track.setVolume(effective) }
         }
     }
 
-    private fun startVibration() {
+    private fun startVibration(pattern: LongArray = ALARM_VIBRATION_PATTERN) {
         val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val manager = appContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
             manager.defaultVibrator
@@ -396,7 +554,7 @@ class AlarmAudioPlayer(
         if (!vib.hasVibrator()) return
         synchronized(lock) { vibrator = vib }
 
-        val effect = VibrationEffect.createWaveform(ALARM_VIBRATION_PATTERN, 1)
+        val effect = VibrationEffect.createWaveform(pattern, 1)
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val attrs = VibrationAttributes.Builder()

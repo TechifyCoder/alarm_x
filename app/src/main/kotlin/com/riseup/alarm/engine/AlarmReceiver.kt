@@ -54,6 +54,7 @@ class AlarmReceiver : BroadcastReceiver() {
                         AppLog.log("E", RECEIVER_TAG, ERROR_SESSION_ACTIVE)
                     }
                     if (shouldStartRingingService(sessionActive, AlarmRingingService.isRunning)) {
+                        AppContainer.snoozeCoordinator.cancelSnoozeArtifacts()
                         AlarmRingingService.start(appContext, alarmId)
                     }
                     return@launch
@@ -74,6 +75,7 @@ class AlarmReceiver : BroadcastReceiver() {
                         AppLog.log("E", RECEIVER_TAG, ERROR_SESSION_ACTIVE)
                     }
                     if (shouldStartRingingService(sessionActive, AlarmRingingService.isRunning)) {
+                        AppContainer.snoozeCoordinator.cancelSnoozeArtifacts()
                         AlarmRingingService.start(appContext, TEST_ALARM_ID)
                         AppLog.log("I", RECEIVER_TAG, "test alarm ringing started scheduledAt=$scheduledAt")
                     }
@@ -103,6 +105,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 if (outcome == FireOutcome.Fired &&
                     shouldStartRingingService(sessionActive, AlarmRingingService.isRunning)
                 ) {
+                    AppContainer.snoozeCoordinator.cancelSnoozeArtifacts()
                     AlarmRingingService.start(appContext, alarmId)
                 }
             } finally {

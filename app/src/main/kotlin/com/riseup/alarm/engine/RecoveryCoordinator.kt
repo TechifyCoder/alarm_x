@@ -12,6 +12,8 @@ import kotlinx.coroutines.launch
 sealed interface BootRecoveryAction {
     data object NoOp : BootRecoveryAction
     data object ResumeRinging : BootRecoveryAction
+    data object ResumeSnooze : BootRecoveryAction
+    data object SnoozeEndAndRing : BootRecoveryAction
     data object ResumePrep : BootRecoveryAction
     data object FinishOrMonitor : BootRecoveryAction
     data object InterruptAndRelapse : BootRecoveryAction
@@ -33,6 +35,12 @@ fun decideBootRecovery(
         SessionState.RINGING,
         SessionState.MISSION,
         -> BootRecoveryAction.ResumeRinging
+
+        SessionState.SNOOZED -> if (nowMillis < session.snoozeUntil) {
+            BootRecoveryAction.ResumeSnooze
+        } else {
+            BootRecoveryAction.SnoozeEndAndRing
+        }
 
         SessionState.PREP -> if (nowMillis < session.prepEndsAt) {
             BootRecoveryAction.ResumePrep
@@ -59,6 +67,8 @@ class RecoveryCoordinator(
     private val isServiceRunning: () -> Boolean = { AlarmRingingService.isRunning },
     private val startRingingService: (Long) -> Unit,
     private val logInfo: (String) -> Unit = { msg -> AppLog.log("I", RECOVERY_TAG, msg) },
+    private val onResumeSnooze: ((AlarmSession) -> Unit)? = null,
+    private val onSnoozeEndAndRing: (suspend (AlarmSession) -> Unit)? = null,
     private val onResumePrep: (suspend (AlarmSession) -> Unit)? = null,
     private val onFinishOrMonitor: (suspend (AlarmSession) -> Unit)? = null,
     private val onInterruptAndRelapse: (suspend (AlarmSession) -> Unit)? = null,
@@ -79,6 +89,17 @@ class RecoveryCoordinator(
                 if (shouldStartRingingNow()) {
                     logInfo("resuming ringing service alarmId=${session.alarmId}")
                     startRingingService(session.alarmId)
+                }
+            }
+            BootRecoveryAction.ResumeSnooze -> {
+                onResumeSnooze?.invoke(session)
+            }
+            BootRecoveryAction.SnoozeEndAndRing -> {
+                val handler = onSnoozeEndAndRing
+                if (handler != null) {
+                    handler(session)
+                } else {
+                    logInfo("TODO executor action=SnoozeEndAndRing")
                 }
             }
             BootRecoveryAction.ResumePrep -> {
@@ -127,6 +148,19 @@ class RecoveryCoordinator(
                 if (shouldStartRingingNow() && session != null) {
                     logInfo("resuming ringing service alarmId=${session.alarmId}")
                     startRingingService(session.alarmId)
+                }
+            }
+            BootRecoveryAction.ResumeSnooze -> {
+                if (session != null) {
+                    onResumeSnooze?.invoke(session)
+                }
+            }
+            BootRecoveryAction.SnoozeEndAndRing -> {
+                val handler = onSnoozeEndAndRing
+                if (handler != null && session != null) {
+                    recoveryScope.launch { handler(session) }
+                } else {
+                    logInfo("TODO executor action=SnoozeEndAndRing")
                 }
             }
             BootRecoveryAction.ResumePrep -> {

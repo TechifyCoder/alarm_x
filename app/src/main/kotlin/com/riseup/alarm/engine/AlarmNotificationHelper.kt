@@ -118,4 +118,44 @@ object AlarmNotificationHelper {
             AppLog.log("E", NOTIF_LOG_TAG, ERROR_NOTIFICATION_DENIED)
         }
     }
+
+    fun showAutoDismissNotification(context: Context) {
+        ensureChannel(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                AppLog.log("E", NOTIF_LOG_TAG, ERROR_NOTIFICATION_DENIED)
+                return
+            }
+        }
+
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingOpen = PendingIntent.getActivity(
+            context,
+            AUTO_DISMISS_REQUEST_CODE,
+            openIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        val notification = NotificationCompat.Builder(context, ALARM_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_alarm)
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(context.getString(R.string.notification_auto_dismiss_body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setAutoCancel(true)
+            .setContentIntent(pendingOpen)
+            .build()
+
+        runCatching {
+            NotificationManagerCompat.from(context).notify(AUTO_DISMISS_REQUEST_CODE, notification)
+        }.onFailure {
+            AppLog.log("E", NOTIF_LOG_TAG, ERROR_NOTIFICATION_DENIED)
+        }
+    }
 }

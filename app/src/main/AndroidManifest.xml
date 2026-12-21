@@ -57,6 +57,18 @@
             android:exported="false" />
 
         <receiver
+            android:name=".engine.SnoozeReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".engine.AutoDismissReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".engine.MissionTimeoutReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".engine.PrepEndReceiver"
             android:exported="false" />
 

@@ -473,4 +473,23 @@
     <string name="error_snooze_limit_range">Snooze limit must be 0 to 10.</string>
     <string name="error_lock_value">Lock time is not valid.</string>
     <string name="error_wake_wait">Wake Up Check wait must be 3, 5 or 10 minutes.</string>
+
+    <string name="notification_auto_dismiss_body">Alarm stopped. You did not wake up on time.</string>
+    <string name="developer_fire_test_now_full">Fire test alarm now (full flow)</string>
+    <string name="developer_test_now_started">Test alarm ringing now.</string>
+    <string name="developer_extra_loud_10s_override">Set extra loud to 10 s for next alarm</string>
+    <string name="developer_extra_loud_10s_done">Next alarm will use 10 s extra loud delay.</string>
+
+    <string name="mission_time_up_restarted">Time is up. The mission restarted.</string>
+    <string name="mission_sound_paused">Sound is paused. Keep going.</string>
+    <string name="mission_no_mutes_left">No mutes left. Finish your missions.</string>
+
+    <string name="notification_channel_snoozed_alarm">Snoozed alarm</string>
+    <string name="notification_snoozed_body">Snoozed until %1$s. Tap to open.</string>
+    <string name="ringing_snooze_button">Snooze %1$d min</string>
+    <string name="ringing_snooze_left_one">1 snooze left</string>
+    <string name="ringing_snooze_left_many">%1$d snoozes left</string>
+    <string name="snoozed_title">Snoozed</string>
+    <string name="snoozed_until">Wake time %1$s</string>
+    <string name="snoozed_wake_now">Wake me now</string>
 </resources>
