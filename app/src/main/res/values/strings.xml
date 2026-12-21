@@ -340,4 +340,73 @@
     <string name="repeat_short_fri">Fri</string>
     <string name="repeat_short_sat">Sat</string>
     <string name="repeat_short_sun">Sun</string>
+
+    <string name="title_setup_wizard">Set up Riseup</string>
+    <string name="setup_step_progress">Step %1$d of %2$d</string>
+    <string name="setup_action_allow">Allow</string>
+    <string name="setup_action_next">Next</string>
+    <string name="setup_action_skip">Skip for now</string>
+    <string name="setup_status_done">Done</string>
+    <string name="setup_menu_names_note">Menu names can differ on your phone.</string>
+    <string name="setup_guide_button">Setup guide</string>
+    <string name="setup_home_banner">Finish setup (%1$d left)</string>
+    <string name="setup_close">Close</string>
+
+    <string name="setup_notif_title">Allow notifications</string>
+    <string name="setup_notif_reason">Your alarm needs this to show on the lock screen.</string>
+    <string name="setup_notif_step_1">1. Tap Allow.</string>
+    <string name="setup_notif_step_2">2. If a box appears, tap Allow again.</string>
+    <string name="setup_notif_denied_step_1">1. Tap Open settings.</string>
+    <string name="setup_notif_denied_step_2">2. Tap Notifications.</string>
+    <string name="setup_notif_denied_step_3">3. Turn on All Riseup notifications.</string>
+
+    <string name="setup_alarms_title">Allow alarms and reminders</string>
+    <string name="setup_alarms_reason">So your alarm rings at the exact time.</string>
+    <string name="setup_alarms_step_1">1. Tap Open settings.</string>
+    <string name="setup_alarms_step_2">2. Find Riseup in the list.</string>
+    <string name="setup_alarms_step_3">3. Turn on Allow.</string>
+
+    <string name="setup_lockscreen_title">Show alarm on lock screen</string>
+    <string name="setup_lockscreen_reason">So the alarm opens when your phone is locked.</string>
+    <string name="setup_lockscreen_step_1">1. Tap Open settings.</string>
+    <string name="setup_lockscreen_step_2">2. Turn on Allow full screen notifications.</string>
+
+    <string name="setup_battery_title">Let Riseup run in the background</string>
+    <string name="setup_battery_reason">Your phone may stop apps to save battery. This keeps your alarm safe.</string>
+    <string name="setup_battery_step_1">1. Tap Allow.</string>
+    <string name="setup_battery_step_2">2. If a box appears, choose Allow.</string>
+    <string name="setup_battery_fallback_step_1">1. Tap Open settings.</string>
+    <string name="setup_battery_fallback_step_2">2. Open Battery.</string>
+    <string name="setup_battery_fallback_step_3">3. Choose Unrestricted.</string>
+
+    <string name="setup_autostart_title">Allow auto start</string>
+    <string name="setup_autostart_reason">Some phones close alarm apps. Auto start stops this.</string>
+
+    <string name="setup_dnd_title">Allow alarms in Do Not Disturb</string>
+    <string name="setup_dnd_reason">Alarms normally still ring. Check this if your phone stays quiet.</string>
+    <string name="setup_dnd_step_1">1. Tap Open settings.</string>
+    <string name="setup_dnd_step_2">2. Open Alarms or Exceptions.</string>
+    <string name="setup_dnd_step_3">3. Turn on Alarms.</string>
+
+    <string name="setup_activity_title">Allow physical activity</string>
+    <string name="setup_activity_reason">To count your steps for running missions.</string>
+    <string name="setup_activity_step_1">1. Tap Allow.</string>
+    <string name="setup_activity_step_2">2. Choose Allow on the box.</string>
+
+    <string name="setup_camera_title">Allow camera</string>
+    <string name="setup_camera_reason">To record your study timelapse. Videos stay on your phone.</string>
+    <string name="setup_camera_step_1">1. Tap Allow.</string>
+    <string name="setup_camera_step_2">2. Choose While using the app.</string>
+
+    <string name="setup_shield_reason">It keeps the alarm in front while you complete missions.</string>
+    <string name="setup_shield_disclosure">Riseup never reads your screen.</string>
+    <string name="setup_shield_step_1">1. Tap I understand.</string>
+    <string name="setup_shield_step_2">2. Tap Open app info.</string>
+    <string name="setup_shield_step_3">3. Tap the three dots, then Allow restricted settings.</string>
+    <string name="setup_shield_step_3_note">You may not see this on some phones.</string>
+    <string name="setup_shield_step_4">4. Tap Open accessibility settings.</string>
+    <string name="setup_shield_step_5">5. Tap Riseup and turn it on.</string>
+
+    <string name="setup_ready_title">You are ready</string>
+    <string name="setup_test_my_alarm">Test my alarm</string>
 </resources>

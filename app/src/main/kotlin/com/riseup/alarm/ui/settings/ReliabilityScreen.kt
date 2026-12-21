@@ -83,6 +83,7 @@ import kotlinx.coroutines.launch
 fun ReliabilityScreen(
     onBack: () -> Unit,
     onOpenShieldGuide: () -> Unit = {},
+    onOpenSetupWizard: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = RiseupThemeTokens.colors
@@ -201,6 +202,23 @@ fun ReliabilityScreen(
                     percent = currentSnapshot.score.percent,
                     label = currentSnapshot.score.label,
                 )
+
+                Button(
+                    onClick = onOpenSetupWizard,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 56.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accent,
+                        contentColor = colors.onAccent,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.setup_guide_button),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
 
                 Surface(
                     modifier = Modifier.fillMaxWidth(),

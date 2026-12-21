@@ -453,3 +453,25 @@ fun RunningOutlineIcon(
         drawLine(tint, Offset(w * 0.28f, h * 0.72f), Offset(w * 0.20f, h * 0.84f), strokeWidth, StrokeCap.Round)
     }
 }
+
+/** Rounded-outline check circle icon drawn directly in Compose. */
+@Composable
+fun CheckCircleOutlineIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(IconSize)) {
+        val strokeWidth = IconStrokeWidth.toPx()
+        val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val w = size.width
+        val h = size.height
+        drawCircle(
+            color = tint,
+            radius = size.minDimension * 0.38f,
+            center = Offset(w / 2f, h / 2f),
+            style = stroke,
+        )
+        drawLine(tint, Offset(w * 0.33f, h * 0.52f), Offset(w * 0.45f, h * 0.64f), strokeWidth, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.45f, h * 0.64f), Offset(w * 0.68f, h * 0.38f), strokeWidth, StrokeCap.Round)
+    }
+}

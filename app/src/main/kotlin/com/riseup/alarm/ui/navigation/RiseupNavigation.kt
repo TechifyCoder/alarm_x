@@ -56,6 +56,7 @@ import com.riseup.alarm.ui.settings.ReliabilityScreen
 import com.riseup.alarm.ui.settings.SensorLabScreen
 import com.riseup.alarm.ui.settings.SettingsScreen
 import com.riseup.alarm.ui.settings.ShieldGuideScreen
+import com.riseup.alarm.ui.setup.SetupWizardScreen
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
 
@@ -209,7 +210,7 @@ fun RiseupNavigation(
                         onFinished = {
                             backStack.clear()
                             backStack.add(HomeRoute)
-                            backStack.add(ReliabilityRoute)
+                            backStack.add(SetupWizardRoute(startAtFirstMissingCritical = false))
                         },
                         onOpenShieldGuide = {
                             backStack.clear()
@@ -227,7 +228,10 @@ fun RiseupNavigation(
                     HomeScreen(
                         onAddAlarm = addAlarmWithPermission,
                         onEditAlarm = { id -> backStack.add(EditRoute(alarmId = id.toString())) },
-                        onOpenReliability = { backStack.add(ReliabilityRoute) },
+                        onOpenReliability = { backStack.add(SetupWizardRoute(startAtFirstMissingCritical = false)) },
+                        onOpenSetupWizard = { firstMissing ->
+                            backStack.add(SetupWizardRoute(startAtFirstMissingCritical = firstMissing))
+                        },
                     )
                 }
                 entry<EditRoute> { key ->
@@ -238,7 +242,9 @@ fun RiseupNavigation(
                                 backStack.removeLastOrNull()
                             }
                         },
-                        onOpenReliability = { backStack.add(ReliabilityRoute) },
+                        onOpenReliability = {
+                            backStack.add(SetupWizardRoute(startAtFirstMissingCritical = true))
+                        },
                     )
                 }
                 entry<SettingsRoute> {
@@ -256,6 +262,22 @@ fun RiseupNavigation(
                             }
                         },
                         onOpenShieldGuide = { backStack.add(ShieldGuideRoute) },
+                        onOpenSetupWizard = {
+                            backStack.add(SetupWizardRoute(startAtFirstMissingCritical = false))
+                        },
+                    )
+                }
+                entry<SetupWizardRoute> { key ->
+                    SetupWizardScreen(
+                        startAtFirstMissingCritical = key.startAtFirstMissingCritical,
+                        onClose = {
+                            if (backStack.size > 1) {
+                                backStack.removeLastOrNull()
+                            } else {
+                                backStack.clear()
+                                backStack.add(HomeRoute)
+                            }
+                        },
                     )
                 }
                 entry<ShieldGuideRoute> {

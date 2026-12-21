@@ -13,6 +13,7 @@ object RiseupRoutes {
     const val DIAGNOSTICS = "diagnostics"
     const val SENSOR_LAB = "sensor_lab"
     const val RELIABILITY = "reliability"
+    const val SETUP_WIZARD = "setup_wizard"
     const val SHIELD_GUIDE = "shield_guide"
     const val RINGING = "ringing"
     const val MISSION_PLACEHOLDER = "mission_placeholder"
@@ -42,6 +43,9 @@ data object SensorLabRoute : NavKey
 
 @Serializable
 data object ReliabilityRoute : NavKey
+
+@Serializable
+data class SetupWizardRoute(val startAtFirstMissingCritical: Boolean = false) : NavKey
 
 @Serializable
 data object ShieldGuideRoute : NavKey

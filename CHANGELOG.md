@@ -2,6 +2,24 @@
 
 All notable changes to Riseup are documented here and kept in sync with `app/src/main/assets/version_history.json`. See [docs/RELEASE_NOTES_RULE.md](docs/RELEASE_NOTES_RULE.md).
 
+## [0.2.2] - 2026-12-21
+### Added
+- [verified] Added SetupWizardLogic, SetupWizardViewModel, SetupWizardScreen, SetupWizardStepCard, and SetupWizardComponents (ToggleHint, SetupProgressBar, SetupReadyRing).
+- [verified] Added dndConfirmed preference in ReliabilityStore and buildDndSettingsIntents / buildBatterySettingsFallbackIntents in ReliabilityIntents.
+- [verified] Added CheckCircleOutlineIcon in RiseupIcons.kt and exact setup wizard strings in strings.xml.
+- [verified] Added SetupWizardRoute in RiseupRoutes.kt and SetupWizardLogicTest covering the API x OEM x Running x Timelapse matrix and 12-word instruction limit.
+
+### Changed
+- [verified] Routed onboarding end, Reliability Center Setup guide button, ReliabilityGate Fix now, and Home banner to the setup wizard.
+- [verified] Replaced Home banner text with Finish setup ({n} left) counting remaining setup steps.
+
+### Fixed
+
+### Known limits
+- [verified] Autostart and Do Not Disturb cannot be detected automatically; Done reflects user confirmation.
+- [partial] Camera wizard step logic is covered in the matrix test, while timelapse and camera permission do not exist in Riseup yet.
+- [partial] On-device 130% font check and live Settings return flow require a connected Android phone.
+
 ## [0.2.1] - 2026-12-21
 ### Added
 - [verified] Added dark and light green palette tokens including onAccent in RiseupTokens.kt and colors.xml.

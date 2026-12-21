@@ -68,7 +68,9 @@ import com.riseup.alarm.reliability.shouldShowReliabilityBanner
 import com.riseup.alarm.ui.icons.PlusOutlineIcon
 import com.riseup.alarm.ui.icons.TrashOutlineIcon
 import com.riseup.alarm.ui.settings.ReliabilityGateDialog
-import com.riseup.alarm.ui.settings.localizedReliabilityLabel
+import com.riseup.alarm.ui.setup.buildSetupSteps
+import com.riseup.alarm.ui.setup.countRemainingSetupSteps
+import com.riseup.alarm.ui.setup.readSetupWizardSignals
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
 import kotlinx.coroutines.Job
@@ -84,6 +86,7 @@ fun HomeScreen(
     onEditAlarm: (Long) -> Unit,
     modifier: Modifier = Modifier,
     onOpenReliability: () -> Unit = {},
+    onOpenSetupWizard: (startAtFirstMissingCritical: Boolean) -> Unit = { onOpenReliability() },
     viewModel: HomeViewModel = viewModel(
         factory = HomeViewModel.factory(
             repository = AppContainer.alarmRepository,
@@ -103,10 +106,21 @@ fun HomeScreen(
 
     var reliabilityNonce by remember { mutableIntStateOf(0) }
     var reliabilitySnapshot by remember { mutableStateOf<ReliabilitySnapshot?>(null) }
+    var remainingSetupSteps by remember { mutableIntStateOf(0) }
     var pendingEnableAlarmId by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    LaunchedEffect(reliabilityNonce, reliabilityPrefs.autostartConfirmed) {
+    LaunchedEffect(
+        reliabilityNonce,
+        reliabilityPrefs.autostartConfirmed,
+        reliabilityPrefs.dndConfirmed,
+    ) {
         reliabilitySnapshot = AppContainer.reliabilityChecker.check()
+        val setupSignals = readSetupWizardSignals(
+            signalReader = AppContainer.reliabilitySignalReader,
+            reliabilityStore = AppContainer.reliabilityStore,
+            alarmRepository = AppContainer.alarmRepository,
+        )
+        remainingSetupSteps = countRemainingSetupSteps(buildSetupSteps(setupSignals))
     }
 
     DisposableEffect(lifecycleOwner, viewModel) {
@@ -127,25 +141,20 @@ fun HomeScreen(
     }
 
     val todayDate = formatLocalDateYyyyMmDd()
-    val bannerLabel = reliabilitySnapshot?.let { snap ->
-        if (shouldShowReliabilityBanner(
-                score = snap.score,
-                hasCriticalMissing = snap.hasCriticalMissing,
-                dismissedLocalDate = reliabilityPrefs.bannerDismissedLocalDate,
-                todayLocalDate = todayDate,
-            )
-        ) {
-            snap.score.label
-        } else {
-            null
-        }
+    val bannerRemainingCount = if (
+        remainingSetupSteps > 0 &&
+        reliabilityPrefs.bannerDismissedLocalDate != todayDate
+    ) {
+        remainingSetupSteps
+    } else {
+        null
     }
 
     ReliabilityGateDialog(
         visible = pendingEnableAlarmId != null,
         onFixNow = {
             pendingEnableAlarmId = null
-            onOpenReliability()
+            onOpenSetupWizard(true)
         },
         onSaveAnyway = {
             val targetId = pendingEnableAlarmId
@@ -189,8 +198,8 @@ fun HomeScreen(
         uiState = uiState,
         heroTimerStateFlow = viewModel.heroTimerState,
         snackbarHostState = snackbarHostState,
-        bannerLabel = bannerLabel,
-        onBannerClick = onOpenReliability,
+        bannerRemainingCount = bannerRemainingCount,
+        onBannerClick = { onOpenSetupWizard(false) },
         onDismissBanner = {
             scope.launch {
                 AppContainer.reliabilityStore.dismissBannerForDate(formatLocalDateYyyyMmDd())
@@ -224,7 +233,7 @@ internal fun HomeScreenContent(
     onDuplicateAlarm: (Alarm) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    bannerLabel: ReliabilityLabel? = null,
+    bannerRemainingCount: Int? = null,
     onBannerClick: () -> Unit = {},
     onDismissBanner: () -> Unit = {},
 ) {
@@ -321,9 +330,9 @@ internal fun HomeScreenContent(
                         style = MaterialTheme.typography.titleLarge,
                         color = colors.textPrimary,
                     )
-                    if (bannerLabel != null) {
+                    if (bannerRemainingCount != null) {
                         HomeReliabilityBanner(
-                            label = bannerLabel,
+                            remainingCount = bannerRemainingCount,
                             onTap = onBannerClick,
                             onDismiss = onDismissBanner,
                         )
@@ -368,10 +377,10 @@ internal fun HomeScreenContent(
                             color = colors.textPrimary,
                         )
                     }
-                    if (bannerLabel != null) {
+                    if (bannerRemainingCount != null) {
                         item(key = "home_reliability_banner", contentType = "banner") {
                             HomeReliabilityBanner(
-                                label = bannerLabel,
+                                remainingCount = bannerRemainingCount,
                                 onTap = onBannerClick,
                                 onDismiss = onDismissBanner,
                             )
@@ -471,12 +480,11 @@ private fun SwipeableAlarmItem(
 
 @Composable
 private fun HomeReliabilityBanner(
-    label: ReliabilityLabel,
+    remainingCount: Int,
     onTap: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = RiseupThemeTokens.colors
-    val labelText = localizedReliabilityLabel(label)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -495,7 +503,7 @@ private fun HomeReliabilityBanner(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.reliability_home_banner, labelText),
+                text = stringResource(R.string.setup_home_banner, remainingCount),
                 style = MaterialTheme.typography.bodyLarge,
                 color = colors.textPrimary,
                 modifier = Modifier.weight(1f),

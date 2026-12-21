@@ -41,6 +41,7 @@ import com.riseup.alarm.shield.ShieldCoordinator
 import com.riseup.alarm.engine.riseupAlarmMetaDataStore
 import com.riseup.alarm.reliability.AndroidReliabilitySignalReader
 import com.riseup.alarm.reliability.ReliabilityChecker
+import com.riseup.alarm.reliability.ReliabilitySignalReader
 import com.riseup.alarm.reliability.ReliabilityStore
 import com.riseup.alarm.reliability.riseupReliabilityDataStore
 import com.riseup.alarm.session.SessionRepository
@@ -84,6 +85,9 @@ object AppContainer {
         private set
 
     lateinit var reliabilityChecker: ReliabilityChecker
+        private set
+
+    lateinit var reliabilitySignalReader: ReliabilitySignalReader
         private set
 
     lateinit var recoveryCoordinator: RecoveryCoordinator
@@ -133,13 +137,15 @@ object AppContainer {
                     shieldCoordinator.setShieldSettingEnabled(enabled)
                 }
         }
+        val signalReader = AndroidReliabilitySignalReader(
+            context = appContext,
+            onOtherAccessibilityServices = { services ->
+                shieldCoordinator.updateOtherAccessibilityServices(services)
+            },
+        )
+        reliabilitySignalReader = signalReader
         reliabilityChecker = ReliabilityChecker(
-            signalReader = AndroidReliabilitySignalReader(
-                context = appContext,
-                onOtherAccessibilityServices = { services ->
-                    shieldCoordinator.updateOtherAccessibilityServices(services)
-                },
-            ),
+            signalReader = signalReader,
             reliabilityStore = reliabilityStore,
             alarmRepository = alarmRepository,
         )

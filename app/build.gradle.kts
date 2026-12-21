@@ -12,8 +12,8 @@ android {
     applicationId = "com.riseup.alarm"
     minSdk = 26
     targetSdk = 36
-    versionCode = 23
-    versionName = "0.2.1"
+    versionCode = 24
+    versionName = "0.2.2"
   }
 
   buildTypes {

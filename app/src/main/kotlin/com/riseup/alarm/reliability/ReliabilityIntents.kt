@@ -65,6 +65,21 @@ fun buildAccessibilitySettingsIntent(): Intent =
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
+fun buildDndSettingsIntents(): List<Intent> = listOf(
+    Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    },
+    Intent(Settings.ACTION_SOUND_SETTINGS).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    },
+)
+
+fun buildBatterySettingsFallbackIntents(): List<Intent> = listOf(
+    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    },
+)
+
 fun <T> launchTargetsWithFallback(
     targets: List<T>,
     starter: (T) -> Unit,

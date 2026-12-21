@@ -21,6 +21,7 @@ val Context.riseupReliabilityDataStore: DataStore<Preferences> by preferencesDat
 
 data class ReliabilityPrefs(
     val autostartConfirmed: Boolean = false,
+    val dndConfirmed: Boolean = false,
     val bannerDismissedLocalDate: String? = null,
     val activityPermissionAsked: Boolean = false,
     val notificationPermissionAsked: Boolean = false,
@@ -35,6 +36,7 @@ class ReliabilityStore(
     val prefs: Flow<ReliabilityPrefs> = dataStore.data.map { data ->
         ReliabilityPrefs(
             autostartConfirmed = data[KEY_AUTOSTART_CONFIRMED] ?: false,
+            dndConfirmed = data[KEY_DND_CONFIRMED] ?: false,
             bannerDismissedLocalDate = data[KEY_BANNER_DISMISSED_DATE],
             activityPermissionAsked = data[KEY_ACTIVITY_ASKED] ?: false,
             notificationPermissionAsked = data[KEY_NOTIF_ASKED] ?: false,
@@ -48,6 +50,10 @@ class ReliabilityStore(
 
     suspend fun setAutostartConfirmed(confirmed: Boolean) {
         dataStore.edit { it[KEY_AUTOSTART_CONFIRMED] = confirmed }
+    }
+
+    suspend fun setDndConfirmed(confirmed: Boolean) {
+        dataStore.edit { it[KEY_DND_CONFIRMED] = confirmed }
     }
 
     suspend fun dismissBannerForDate(localDateYyyyMmDd: String) {
@@ -76,6 +82,7 @@ class ReliabilityStore(
 
     companion object {
         private val KEY_AUTOSTART_CONFIRMED = booleanPreferencesKey("autostart_confirmed")
+        private val KEY_DND_CONFIRMED = booleanPreferencesKey("dnd_confirmed")
         private val KEY_BANNER_DISMISSED_DATE = stringPreferencesKey("banner_dismissed_date")
         private val KEY_ACTIVITY_ASKED = booleanPreferencesKey("activity_permission_asked")
         private val KEY_NOTIF_ASKED = booleanPreferencesKey("notification_permission_asked")
