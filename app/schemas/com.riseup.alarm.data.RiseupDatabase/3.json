@@ -1,0 +1,211 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 3,
+    "identityHash": "fd9a3096dd7badc2cd7d64475c30a3e2",
+    "entities": [
+      {
+        "tableName": "alarms",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `hour` INTEGER NOT NULL, `minute` INTEGER NOT NULL, `repeatDaysMask` INTEGER NOT NULL, `label` TEXT NOT NULL, `enabled` INTEGER NOT NULL, `missionsJson` TEXT NOT NULL, `prepMinutes` INTEGER NOT NULL DEFAULT 10, `awakeMonitorEnabled` INTEGER NOT NULL DEFAULT 1, `ringtoneUri` TEXT, `rampVolume` INTEGER NOT NULL DEFAULT 1, `vibrate` INTEGER NOT NULL DEFAULT 1, `createdAt` INTEGER NOT NULL, `extraLoudEnabled` INTEGER NOT NULL DEFAULT 1, `extraLoudAfterSec` INTEGER NOT NULL DEFAULT 40, `labelVoiceEnabled` INTEGER NOT NULL DEFAULT 0, `autoDismissMin` INTEGER NOT NULL DEFAULT 0, `rampSeconds` INTEGER NOT NULL DEFAULT 30, `missionTimeoutSec` INTEGER NOT NULL DEFAULT 40, `muteDuringMission` INTEGER NOT NULL DEFAULT 0, `maxMuteCount` INTEGER NOT NULL DEFAULT 0, `snoozeEnabled` INTEGER NOT NULL DEFAULT 0, `snoozeMinutes` INTEGER NOT NULL DEFAULT 5, `snoozeLimit` INTEGER NOT NULL DEFAULT 3, `preRingLockMin` INTEGER NOT NULL DEFAULT 0, `wakeUpCheckEnabled` INTEGER NOT NULL DEFAULT 0, `wakeUpCheckWaitMin` INTEGER NOT NULL DEFAULT 5, `timelapseEnabled` INTEGER NOT NULL DEFAULT 0)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hour",
+            "columnName": "hour",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "minute",
+            "columnName": "minute",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repeatDaysMask",
+            "columnName": "repeatDaysMask",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "enabled",
+            "columnName": "enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "missionsJson",
+            "columnName": "missionsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "prepMinutes",
+            "columnName": "prepMinutes",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "10"
+          },
+          {
+            "fieldPath": "awakeMonitorEnabled",
+            "columnName": "awakeMonitorEnabled",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "ringtoneUri",
+            "columnName": "ringtoneUri",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "rampVolume",
+            "columnName": "rampVolume",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "vibrate",
+            "columnName": "vibrate",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "extraLoudEnabled",
+            "columnName": "extraLoudEnabled",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "extraLoudAfterSec",
+            "columnName": "extraLoudAfterSec",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "40"
+          },
+          {
+            "fieldPath": "labelVoiceEnabled",
+            "columnName": "labelVoiceEnabled",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "autoDismissMin",
+            "columnName": "autoDismissMin",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "rampSeconds",
+            "columnName": "rampSeconds",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "30"
+          },
+          {
+            "fieldPath": "missionTimeoutSec",
+            "columnName": "missionTimeoutSec",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "40"
+          },
+          {
+            "fieldPath": "muteDuringMission",
+            "columnName": "muteDuringMission",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "maxMuteCount",
+            "columnName": "maxMuteCount",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "snoozeEnabled",
+            "columnName": "snoozeEnabled",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "snoozeMinutes",
+            "columnName": "snoozeMinutes",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "5"
+          },
+          {
+            "fieldPath": "snoozeLimit",
+            "columnName": "snoozeLimit",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "3"
+          },
+          {
+            "fieldPath": "preRingLockMin",
+            "columnName": "preRingLockMin",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "wakeUpCheckEnabled",
+            "columnName": "wakeUpCheckEnabled",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "wakeUpCheckWaitMin",
+            "columnName": "wakeUpCheckWaitMin",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "5"
+          },
+          {
+            "fieldPath": "timelapseEnabled",
+            "columnName": "timelapseEnabled",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'fd9a3096dd7badc2cd7d64475c30a3e2')"
+    ]
+  }
+}

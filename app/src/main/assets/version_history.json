@@ -1,5 +1,27 @@
 [
   {
+    "versionName": "0.2.3",
+    "versionCode": 25,
+    "date": "2026-12-21",
+    "summary": "Added 15 per-alarm advanced settings to Room v3 and Advanced bottom sheets in Create/Edit.",
+    "added": [
+      "[verified] Added 15 new columns to Alarm entity with matching @ColumnInfo defaultValue entries and Room schema 3.json.",
+      "[verified] Added RiseupDatabase MIGRATION_1_2 (no-op bridge) and MIGRATION_2_3 (15 ALTER TABLE statements) and registered them in AppContainer.",
+      "[verified] Added 9 validation errors and range constants in AlarmValidation.kt for all new per-alarm fields.",
+      "[verified] Added AdvancedAlarmSection.kt with grouped SettingRow items and bottom sheets (Ringing, Missions, Safety, After wake up).",
+      "[verified] Added AdvancedAlarmSettingsTest covering validation boundaries, duplicate/undo preservation, schema v3 parity, and sheet process death."
+    ],
+    "changed": [
+      "[verified] Extended AlarmDraft, Alarm.toDraft, AlarmDraft.toAlarm, and EditAlarmViewModel with all 15 fields and activeAdvancedSheet in SavedStateHandle.",
+      "[verified] Wired AdvancedAlarmSection and validation strings into EditAlarmScreen.kt."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Repository had schema v1 only (1.json, no 2.json); MIGRATION_1_2 bridges v1 to v2 without modifying 1.json.",
+      "[verified] Advanced values are saved only; ringing, snooze, lock, voice, check, and timelapse behaviors are excluded from this version."
+    ]
+  },
+  {
     "versionName": "0.2.2",
     "versionCode": 24,
     "date": "2026-12-21",

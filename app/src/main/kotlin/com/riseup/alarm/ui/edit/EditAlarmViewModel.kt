@@ -7,9 +7,18 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.riseup.alarm.AppConfig
+import com.riseup.alarm.data.AUTO_DISMISS_MIN_RANGE
 import com.riseup.alarm.data.AlarmRepository
 import com.riseup.alarm.data.AlarmValidationError
+import com.riseup.alarm.data.EXTRA_LOUD_AFTER_SEC_RANGE
+import com.riseup.alarm.data.MAX_MUTE_COUNT_RANGE
+import com.riseup.alarm.data.MISSION_TIMEOUT_SEC_RANGE
 import com.riseup.alarm.data.MissionConfig
+import com.riseup.alarm.data.PRE_RING_LOCK_OPTIONS
+import com.riseup.alarm.data.RAMP_SECONDS_RANGE
+import com.riseup.alarm.data.SNOOZE_LIMIT_RANGE
+import com.riseup.alarm.data.SNOOZE_MINUTES_RANGE
+import com.riseup.alarm.data.WAKE_UP_CHECK_WAIT_OPTIONS
 import com.riseup.alarm.data.validateAlarm
 import com.riseup.alarm.engine.AlarmSchedulerPort
 import com.riseup.alarm.engine.ReliabilityGate
@@ -32,6 +41,7 @@ enum class ValidationSection {
     LABEL,
     MISSIONS,
     AFTER_WAKEUP,
+    ADVANCED,
     SAVE,
 }
 
@@ -45,6 +55,7 @@ data class EditAlarmUiState(
     val validationError: AlarmValidationError? = null,
     val validationSection: ValidationSection? = null,
     val saveBlocked: Boolean = false,
+    val activeAdvancedSheet: String? = null,
 ) {
     val hasChanges: Boolean
         get() = draft != null && initialDraft != null && draft != initialDraft
@@ -79,12 +90,14 @@ class EditAlarmViewModel(
         val restoredDraft = restoredDraftJson?.let(::decodeDraft)
         val restoredInitial = restoredInitialJson?.let(::decodeDraft)
 
+        val restoredSheet = savedStateHandle.get<String>(KEY_ADVANCED_SHEET)
         if (restoredDraft != null && restoredInitial != null) {
             _uiState.value = EditAlarmUiState(
                 isLoading = false,
                 isNewAlarm = restoredDraft.id == 0L,
                 draft = restoredDraft,
                 initialDraft = restoredInitial,
+                activeAdvancedSheet = restoredSheet,
             )
         } else if (alarmId == null) {
             val draft = createDefaultDraft(clockMillis(), zoneIdProvider())
@@ -225,6 +238,87 @@ class EditAlarmViewModel(
         updateDraft { it.copy(vibrate = enabled) }
     }
 
+    fun openAdvancedSheet(sheetKey: String?) {
+        savedStateHandle[KEY_ADVANCED_SHEET] = sheetKey
+        _uiState.update { it.copy(activeAdvancedSheet = sheetKey) }
+    }
+
+    fun setExtraLoudEnabled(enabled: Boolean) {
+        updateDraft(clearSection = ValidationSection.ADVANCED) { it.copy(extraLoudEnabled = enabled) }
+    }
+
+    fun setExtraLoudAfterSec(seconds: Int) {
+        updateDraft(clearSection = ValidationSection.ADVANCED) {
+            it.copy(extraLoudAfterSec = seconds.coerceIn(EXTRA_LOUD_AFTER_SEC_RANGE))
+        }
+    }
+
+    fun setLabelVoiceEnabled(enabled: Boolean) {
+        updateDraft(clearSection = ValidationSection.ADVANCED) { it.copy(labelVoiceEnabled = enabled) }
+    }
+
+    fun setAutoDismissMin(minutes: Int) {
+        updateDraft(clearSection = ValidationSection.ADVANCED) {
+            it.copy(autoDismissMin = minutes.coerceIn(AUTO_DISMISS_MIN_RANGE))
+        }
+    }
+
+    fun setRampSeconds(seconds: Int) {
+        updateDraft(clearSection = ValidationSection.ADVANCED) {
+            it.copy(rampSeconds = seconds.coerceIn(RAMP_SECONDS_RANGE))
+        }
+    }
+
+    fun setMissionTimeoutSec(seconds: Int) {
+        updateDraft(clearSection = ValidationSection.ADVANCED) {
+            it.copy(missionTimeoutSec = seconds.coerceIn(MISSION_TIMEOUT_SEC_RANGE))
+        }
+    }
+
+    fun setMuteDuringMission(enabled: Boolean) {
+        updateDraft(clearSection = ValidationSection.ADVANCED) { it.copy(muteDuringMission = enabled) }
+    }
+
+    fun setMaxMuteCount(count: Int) {
+        updateDraft(clearSection = ValidationSection.ADVANCED) {
+            it.copy(maxMuteCount = count.coerceIn(MAX_MUTE_COUNT_RANGE))
+        }
+    }
+
+    fun setSnoozeEnabled(enabled: Boolean) {
+        updateDraft(clearSection = ValidationSection.ADVANCED) { it.copy(snoozeEnabled = enabled) }
+    }
+
+    fun setSnoozeMinutes(minutes: Int) {
+        updateDraft(clearSection = ValidationSection.ADVANCED) {
+            it.copy(snoozeMinutes = minutes.coerceIn(SNOOZE_MINUTES_RANGE))
+        }
+    }
+
+    fun setSnoozeLimit(limit: Int) {
+        updateDraft(clearSection = ValidationSection.ADVANCED) {
+            it.copy(snoozeLimit = limit.coerceIn(SNOOZE_LIMIT_RANGE))
+        }
+    }
+
+    fun setPreRingLockMin(minutes: Int) {
+        if (minutes !in PRE_RING_LOCK_OPTIONS) return
+        updateDraft(clearSection = ValidationSection.ADVANCED) { it.copy(preRingLockMin = minutes) }
+    }
+
+    fun setWakeUpCheckEnabled(enabled: Boolean) {
+        updateDraft(clearSection = ValidationSection.ADVANCED) { it.copy(wakeUpCheckEnabled = enabled) }
+    }
+
+    fun setWakeUpCheckWaitMin(minutes: Int) {
+        if (minutes !in WAKE_UP_CHECK_WAIT_OPTIONS) return
+        updateDraft(clearSection = ValidationSection.ADVANCED) { it.copy(wakeUpCheckWaitMin = minutes) }
+    }
+
+    fun setTimelapseEnabled(enabled: Boolean) {
+        updateDraft(clearSection = ValidationSection.ADVANCED) { it.copy(timelapseEnabled = enabled) }
+    }
+
     fun save() {
         val currentDraft = _uiState.value.draft ?: return
         if (!saveInProgress.compareAndSet(false, true)) return
@@ -289,11 +383,22 @@ class EditAlarmViewModel(
         AlarmValidationError.E_MISSION_PARAM,
         -> ValidationSection.MISSIONS
         AlarmValidationError.E_PREP_RANGE -> ValidationSection.AFTER_WAKEUP
+        AlarmValidationError.E_EXTRA_LOUD_RANGE,
+        AlarmValidationError.E_RAMP_RANGE,
+        AlarmValidationError.E_MISSION_TIMEOUT_RANGE,
+        AlarmValidationError.E_AUTO_DISMISS_RANGE,
+        AlarmValidationError.E_MUTE_LIMIT_RANGE,
+        AlarmValidationError.E_SNOOZE_RANGE,
+        AlarmValidationError.E_SNOOZE_LIMIT_RANGE,
+        AlarmValidationError.E_LOCK_VALUE,
+        AlarmValidationError.E_WAKE_WAIT,
+        -> ValidationSection.ADVANCED
     }
 
     companion object {
         const val KEY_DRAFT_JSON = "riseup_edit_draft_json"
         const val KEY_INITIAL_JSON = "riseup_edit_initial_json"
+        const val KEY_ADVANCED_SHEET = "riseup_edit_advanced_sheet"
 
         fun factory(
             alarmId: Long?,

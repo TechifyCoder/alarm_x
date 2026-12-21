@@ -2,6 +2,24 @@
 
 All notable changes to Riseup are documented here and kept in sync with `app/src/main/assets/version_history.json`. See [docs/RELEASE_NOTES_RULE.md](docs/RELEASE_NOTES_RULE.md).
 
+## [0.2.3] - 2026-12-21
+### Added
+- [verified] Added 15 new columns to Alarm entity with matching @ColumnInfo defaultValue entries and Room schema 3.json.
+- [verified] Added RiseupDatabase MIGRATION_1_2 (no-op bridge) and MIGRATION_2_3 (15 ALTER TABLE statements) and registered them in AppContainer.
+- [verified] Added 9 validation errors and range constants in AlarmValidation.kt for all new per-alarm fields.
+- [verified] Added AdvancedAlarmSection.kt with grouped SettingRow items and bottom sheets (Ringing, Missions, Safety, After wake up).
+- [verified] Added AdvancedAlarmSettingsTest covering validation boundaries, duplicate/undo preservation, schema v3 parity, and sheet process death.
+
+### Changed
+- [verified] Extended AlarmDraft, Alarm.toDraft, AlarmDraft.toAlarm, and EditAlarmViewModel with all 15 fields and activeAdvancedSheet in SavedStateHandle.
+- [verified] Wired AdvancedAlarmSection and validation strings into EditAlarmScreen.kt.
+
+### Fixed
+
+### Known limits
+- [verified] Repository had schema v1 only (1.json, no 2.json); MIGRATION_1_2 bridges v1 to v2 without modifying 1.json.
+- [verified] Advanced values are saved only; ringing, snooze, lock, voice, check, and timelapse behaviors are excluded from this version.
+
 ## [0.2.2] - 2026-12-21
 ### Added
 - [verified] Added SetupWizardLogic, SetupWizardViewModel, SetupWizardScreen, SetupWizardStepCard, and SetupWizardComponents (ToggleHint, SetupProgressBar, SetupReadyRing).

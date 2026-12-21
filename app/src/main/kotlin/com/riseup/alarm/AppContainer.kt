@@ -120,7 +120,9 @@ object AppContainer {
             appContext,
             RiseupDatabase::class.java,
             RiseupDatabase.DATABASE_NAME,
-        ).build()
+        )
+            .addMigrations(RiseupDatabase.MIGRATION_1_2, RiseupDatabase.MIGRATION_2_3)
+            .build()
         db = database
         alarmRepository = AlarmRepository(database.alarmDao())
         settingsStore = SettingsStore(appContext.riseupSettingsDataStore)

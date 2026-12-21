@@ -409,4 +409,68 @@
 
     <string name="setup_ready_title">You are ready</string>
     <string name="setup_test_my_alarm">Test my alarm</string>
+
+    <string name="section_advanced">Advanced</string>
+    <string name="adv_group_ringing">Ringing</string>
+    <string name="adv_group_missions">Missions</string>
+    <string name="adv_group_safety">Safety</string>
+    <string name="adv_group_after_wake">After wake up</string>
+    <string name="adv_on">On</string>
+    <string name="adv_off">Off</string>
+    <string name="adv_unlimited">Unlimited</string>
+    <string name="adv_seconds_value">%1$d s</string>
+    <string name="adv_minutes_value">%1$d min</string>
+    <string name="adv_hours_value">%1$d h</string>
+    <string name="adv_on_seconds">On, %1$d s</string>
+    <string name="adv_on_minutes">On, %1$d min</string>
+    <string name="adv_on_minutes_limit">On, %1$d min, %2$s</string>
+    <string name="adv_on_limit">On, %1$s</string>
+
+    <string name="adv_extra_loud_title">Extra loud effect</string>
+    <string name="adv_extra_loud_helper">If you do not respond, a louder siren starts.</string>
+    <string name="adv_extra_loud_delay_label">Start after (seconds)</string>
+
+    <string name="adv_label_voice_title">Say label aloud</string>
+    <string name="adv_label_voice_helper">Reads your label every minute while ringing.</string>
+
+    <string name="adv_auto_dismiss_title">Auto stop</string>
+    <string name="adv_auto_dismiss_helper">Stops the alarm if you never touch it. This counts as a missed wake up.</string>
+    <string name="adv_auto_dismiss_label">Stop after (minutes)</string>
+
+    <string name="adv_ramp_title">Volume ramp</string>
+    <string name="adv_ramp_helper">Starts quiet and gets louder.</string>
+    <string name="adv_ramp_seconds_label">Ramp time (seconds)</string>
+
+    <string name="adv_mission_timeout_title">Mission time limit</string>
+    <string name="adv_mission_timeout_helper">If you stop for this long, the mission restarts and the sound returns.</string>
+    <string name="adv_mission_timeout_label">Time limit (seconds)</string>
+
+    <string name="adv_mute_mission_title">Mute during mission</string>
+    <string name="adv_mute_mission_helper">Sound is paused while you do a mission.</string>
+    <string name="adv_max_mutes_label">Max mutes</string>
+
+    <string name="adv_snooze_title">Snooze</string>
+    <string name="adv_snooze_helper">Off by default.</string>
+    <string name="adv_snooze_minutes_label">Snooze minutes</string>
+    <string name="adv_snooze_limit_label">Snooze limit</string>
+
+    <string name="adv_lock_title">Lock edits before alarm</string>
+    <string name="adv_lock_helper">You cannot change or turn off the alarm during this time.</string>
+
+    <string name="adv_wake_check_title">Wake Up Check</string>
+    <string name="adv_wake_check_helper">We ask if you are awake after your missions.</string>
+    <string name="adv_wake_wait_label">Wait time</string>
+
+    <string name="adv_timelapse_title">Study timelapse</string>
+    <string name="adv_timelapse_helper">Records a timelapse while you study. Needs camera.</string>
+
+    <string name="error_extra_loud_range">Extra loud time must be 20 to 120 seconds.</string>
+    <string name="error_ramp_range">Volume ramp must be 15 to 600 seconds.</string>
+    <string name="error_mission_timeout_range">Mission time limit must be 20 to 120 seconds.</string>
+    <string name="error_auto_dismiss_range">Auto stop must be 0 to 30 minutes.</string>
+    <string name="error_mute_limit_range">Mute limit must be 0 to 5.</string>
+    <string name="error_snooze_range">Snooze must be 1 to 30 minutes.</string>
+    <string name="error_snooze_limit_range">Snooze limit must be 0 to 10.</string>
+    <string name="error_lock_value">Lock time is not valid.</string>
+    <string name="error_wake_wait">Wake Up Check wait must be 3, 5 or 10 minutes.</string>
 </resources>

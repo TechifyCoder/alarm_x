@@ -1,6 +1,8 @@
 package com.riseup.alarm.ui.setup
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.SavedStateHandle
 import com.riseup.alarm.data.Alarm
 import com.riseup.alarm.data.AlarmDao
@@ -9,13 +11,12 @@ import com.riseup.alarm.reliability.ReliabilitySignalReader
 import com.riseup.alarm.reliability.ReliabilityStore
 import com.riseup.alarm.reliability.ReliabilitySystemSignals
 import com.riseup.alarm.reliability.launchTargetsWithFallback
-import java.io.File
-import java.nio.file.Files
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -169,94 +170,92 @@ class SetupWizardLogicTest {
 
     @Test
     fun viewModel_refreshesDoneOnResume_handlesPermanentDenial_andSurvivesProcessDeath() = runTest(testDispatcher) {
-        val tempDir = Files.createTempDirectory("riseup_wizard_test").toFile()
-        try {
-            val dataStore = PreferenceDataStoreFactory.create(
-                scope = backgroundScope,
-                produceFile = { File(tempDir, "rel.preferences_pb") },
-            )
-            val store = ReliabilityStore(dataStore)
-            val repo = AlarmRepository(EmptyAlarmDao())
+        val store = ReliabilityStore(InMemoryPreferencesDataStore())
+        val repo = AlarmRepository(EmptyAlarmDao())
 
-            val signalsFlow = MutableStateFlow(
-                ReliabilitySystemSignals(
-                    sdkInt = 35,
-                    hasPostNotificationsPermission = false,
-                    canScheduleExactAlarms = true,
-                    hasUseExactAlarmPermission = true,
-                    canUseFullScreenIntent = true,
-                    isIgnoringBatteryOptimizations = false,
-                    autostartConfirmed = false,
-                    hasRunningMission = false,
-                    hasActivityRecognitionPermission = true,
-                ),
-            )
-            val reader = ReliabilitySignalReader { autostart, _ ->
-                signalsFlow.value.copy(autostartConfirmed = autostart)
-            }
-
-            val savedState = SavedStateHandle()
-            val vm = SetupWizardViewModel(
-                savedStateHandle = savedState,
-                signalReader = reader,
-                reliabilityStore = store,
-                alarmRepository = repo,
-                startAtFirstMissingCritical = false,
-                manufacturer = "xiaomi",
-            )
-            advanceUntilIdle()
-            assertEquals(SetupStepId.NOTIFICATIONS, vm.uiState.value.currentStep?.id)
-            assertFalse(vm.uiState.value.currentStep!!.done)
-
-            // Permanent denial switches UI flag cleanly
-            vm.markNotificationsPermanentlyDenied()
-            assertTrue(vm.uiState.value.notificationsPermanentlyDenied)
-
-            // Grant notification permission and simulate onResume refresh
-            signalsFlow.value = signalsFlow.value.copy(hasPostNotificationsPermission = true)
-            vm.refresh()
-            advanceUntilIdle()
-            assertTrue(vm.uiState.value.currentStep!!.done)
-
-            // Advance to battery step
-            vm.goNext()
-            advanceUntilIdle()
-            assertEquals(SetupStepId.BATTERY, vm.uiState.value.currentStep?.id)
-            val savedIdx = savedState.get<Int>(SetupWizardViewModel.KEY_STEP_INDEX)
-            assertEquals(1, savedIdx)
-
-            // Simulate process death restoring SavedStateHandle
-            val restoredVm = SetupWizardViewModel(
-                savedStateHandle = savedState,
-                signalReader = reader,
-                reliabilityStore = store,
-                alarmRepository = repo,
-                startAtFirstMissingCritical = false,
-                manufacturer = "xiaomi",
-            )
-            advanceUntilIdle()
-            assertEquals(1, restoredVm.uiState.value.currentStepIndex)
-            assertEquals(SetupStepId.BATTERY, restoredVm.uiState.value.currentStep?.id)
-
-            // Verify critical step cannot skip
-            restoredVm.skipCurrentStep()
-            assertEquals(1, restoredVm.uiState.value.currentStepIndex)
-
-            // Verify manual autostart confirmation flips to Done
-            signalsFlow.value = signalsFlow.value.copy(isIgnoringBatteryOptimizations = true)
-            restoredVm.refresh()
-            advanceUntilIdle()
-            restoredVm.goNext()
-            advanceUntilIdle()
-            assertEquals(SetupStepId.AUTOSTART, restoredVm.uiState.value.currentStep?.id)
-            assertFalse(restoredVm.uiState.value.currentStep!!.done)
-            restoredVm.markAutostartDone()
-            advanceUntilIdle()
-            assertTrue(restoredVm.uiState.value.currentStep!!.done)
-        } finally {
-            tempDir.deleteRecursively()
+        val signalsFlow = MutableStateFlow(
+            ReliabilitySystemSignals(
+                sdkInt = 35,
+                hasPostNotificationsPermission = false,
+                canScheduleExactAlarms = true,
+                hasUseExactAlarmPermission = true,
+                canUseFullScreenIntent = true,
+                isIgnoringBatteryOptimizations = false,
+                autostartConfirmed = false,
+                hasRunningMission = false,
+                hasActivityRecognitionPermission = true,
+            ),
+        )
+        val reader = ReliabilitySignalReader { autostart, _ ->
+            signalsFlow.value.copy(autostartConfirmed = autostart)
         }
+
+        val savedState = SavedStateHandle()
+        val vm = SetupWizardViewModel(
+            savedStateHandle = savedState,
+            signalReader = reader,
+            reliabilityStore = store,
+            alarmRepository = repo,
+            startAtFirstMissingCritical = false,
+            manufacturer = "xiaomi",
+        )
+        advanceUntilIdle()
+        assertEquals(SetupStepId.NOTIFICATIONS, vm.uiState.value.currentStep?.id)
+        assertFalse(vm.uiState.value.currentStep!!.done)
+
+        // Permanent denial switches UI flag cleanly
+        vm.markNotificationsPermanentlyDenied()
+        assertTrue(vm.uiState.value.notificationsPermanentlyDenied)
+
+        // Grant notification permission and simulate onResume refresh
+        signalsFlow.value = signalsFlow.value.copy(hasPostNotificationsPermission = true)
+        vm.refresh()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.currentStep!!.done)
+
+        // Advance to battery step
+        vm.goNext()
+        advanceUntilIdle()
+        assertEquals(SetupStepId.BATTERY, vm.uiState.value.currentStep?.id)
+        val savedIdx = savedState.get<Int>(SetupWizardViewModel.KEY_STEP_INDEX)
+        assertEquals(1, savedIdx)
+
+        // Simulate process death restoring SavedStateHandle
+        val restoredVm = SetupWizardViewModel(
+            savedStateHandle = savedState,
+            signalReader = reader,
+            reliabilityStore = store,
+            alarmRepository = repo,
+            startAtFirstMissingCritical = false,
+            manufacturer = "xiaomi",
+        )
+        advanceUntilIdle()
+        assertEquals(1, restoredVm.uiState.value.currentStepIndex)
+        assertEquals(SetupStepId.BATTERY, restoredVm.uiState.value.currentStep?.id)
+
+        // Verify critical step cannot skip
+        restoredVm.skipCurrentStep()
+        assertEquals(1, restoredVm.uiState.value.currentStepIndex)
+
+        // Verify manual autostart confirmation flips to Done
+        signalsFlow.value = signalsFlow.value.copy(isIgnoringBatteryOptimizations = true)
+        restoredVm.refresh()
+        advanceUntilIdle()
+        restoredVm.goNext()
+        advanceUntilIdle()
+        assertEquals(SetupStepId.AUTOSTART, restoredVm.uiState.value.currentStep?.id)
+        assertFalse(restoredVm.uiState.value.currentStep!!.done)
+        restoredVm.markAutostartDone()
+        advanceUntilIdle()
+        assertTrue(restoredVm.uiState.value.currentStep!!.done)
     }
+}
+
+private class InMemoryPreferencesDataStore : DataStore<Preferences> {
+    private val state = MutableStateFlow(emptyPreferences())
+    override val data: Flow<Preferences> = state
+    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+        state.updateAndGet { current -> transform(current) }
 }
 
 private class EmptyAlarmDao : AlarmDao {

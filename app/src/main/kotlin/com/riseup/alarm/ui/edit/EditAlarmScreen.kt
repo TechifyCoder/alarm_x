@@ -354,9 +354,23 @@ fun EditAlarmScreen(
                         vibrate = draft.vibrate,
                         onVibrateChange = viewModel::setVibrate,
                     )
+                    AdvancedAlarmSection(
+                        draft = draft,
+                        onOpenSheet = { key -> viewModel.openAdvancedSheet(key) },
+                        errorMessage = errorText.takeIf { uiState.validationSection == ValidationSection.ADVANCED },
+                    )
                 }
             }
         }
+    }
+
+    uiState.draft?.let { draft ->
+        AdvancedSettingBottomSheet(
+            sheetKey = uiState.activeAdvancedSheet,
+            draft = draft,
+            viewModel = viewModel,
+            onDismiss = { viewModel.openAdvancedSheet(null) },
+        )
     }
 
     if (showMissionSheet) {
@@ -440,6 +454,15 @@ private fun localizedValidationError(error: AlarmValidationError): String = stri
         AlarmValidationError.E_TOO_MANY_MISSIONS -> R.string.error_too_many_missions
         AlarmValidationError.E_PREP_RANGE -> R.string.error_prep_range
         AlarmValidationError.E_MISSION_PARAM -> R.string.error_mission_param
+        AlarmValidationError.E_EXTRA_LOUD_RANGE -> R.string.error_extra_loud_range
+        AlarmValidationError.E_RAMP_RANGE -> R.string.error_ramp_range
+        AlarmValidationError.E_MISSION_TIMEOUT_RANGE -> R.string.error_mission_timeout_range
+        AlarmValidationError.E_AUTO_DISMISS_RANGE -> R.string.error_auto_dismiss_range
+        AlarmValidationError.E_MUTE_LIMIT_RANGE -> R.string.error_mute_limit_range
+        AlarmValidationError.E_SNOOZE_RANGE -> R.string.error_snooze_range
+        AlarmValidationError.E_SNOOZE_LIMIT_RANGE -> R.string.error_snooze_limit_range
+        AlarmValidationError.E_LOCK_VALUE -> R.string.error_lock_value
+        AlarmValidationError.E_WAKE_WAIT -> R.string.error_wake_wait
     },
 )
 
