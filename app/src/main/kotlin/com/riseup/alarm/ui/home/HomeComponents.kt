@@ -287,7 +287,11 @@ private fun localizedRepeatSummary(repeatDaysMask: Int): String =
                 R.string.repeat_short_sat,
                 R.string.repeat_short_sun,
             )
-            summary.dayIndices.joinToString(separator = " ") { index -> stringResource(resIds[index]) }
+            val labels = ArrayList<String>(summary.dayIndices.size)
+            for (index in summary.dayIndices) {
+                labels.add(stringResource(resIds[index]))
+            }
+            labels.joinToString(separator = " ")
         }
     }
 
