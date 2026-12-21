@@ -36,7 +36,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
-import com.riseup.alarm.engine.WakeUpCheckNotificationHelper
+import com.riseup.alarm.engine.WakeWaitAndCheckNotifier
 import com.riseup.alarm.missions.MissionHostScreen
 import com.riseup.alarm.session.EndReason
 import com.riseup.alarm.session.SessionState
@@ -83,10 +83,10 @@ fun RiseupNavigation(
 
     LaunchedEffect(session.state) {
         if (session.state != SessionState.WAKE_WAIT) {
-            WakeUpCheckNotificationHelper.cancelWakeWaitNotification(context)
+            WakeWaitAndCheckNotifier.cancelWakeWaitNotification(context)
         }
         if (session.state != SessionState.WAKE_CHECK) {
-            WakeUpCheckNotificationHelper.cancelWakeCheckNotification(context)
+            WakeWaitAndCheckNotifier.cancelWakeCheckNotification(context)
         }
         when (session.state) {
             SessionState.RINGING -> {

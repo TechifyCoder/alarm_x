@@ -18,7 +18,7 @@ import com.riseup.alarm.diag.AppLog
 
 private const val WAKE_NOTIF_TAG = "WakeCheckNotify"
 
-object WakeUpCheckNotificationHelper {
+object WakeWaitAndCheckNotifier {
     fun ensureWakeWaitChannel(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(

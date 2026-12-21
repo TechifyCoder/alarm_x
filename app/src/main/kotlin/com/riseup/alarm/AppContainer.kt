@@ -35,7 +35,7 @@ import com.riseup.alarm.engine.SnoozeScheduler
 import com.riseup.alarm.engine.AndroidWakeUpCheckAlarmPort
 import com.riseup.alarm.engine.WakeUpCheckAlarmPort
 import com.riseup.alarm.engine.WakeUpCheckFlowCoordinator
-import com.riseup.alarm.engine.WakeUpCheckNotificationHelper
+import com.riseup.alarm.engine.WakeWaitAndCheckNotifier
 import com.riseup.alarm.engine.WakeupCheckCoordinator
 import com.riseup.alarm.engine.WakeupCheckNotificationHelper
 import com.riseup.alarm.engine.resolveEffectiveMonitorMinutes
@@ -251,16 +251,16 @@ object AppContainer {
                 monitorCoordinator.onMonitorStarted(startedAt, endsAt, alarmId)
             },
             onPostWakeWaitNotification = { endsAt ->
-                WakeUpCheckNotificationHelper.showWakeWaitNotification(appContext, endsAt)
+                WakeWaitAndCheckNotifier.showWakeWaitNotification(appContext, endsAt)
             },
             onCancelWakeWaitNotification = {
-                WakeUpCheckNotificationHelper.cancelWakeWaitNotification(appContext)
+                WakeWaitAndCheckNotifier.cancelWakeWaitNotification(appContext)
             },
             onPostWakeCheckNotification = {
-                WakeUpCheckNotificationHelper.showWakeCheckNotification(appContext)
+                WakeWaitAndCheckNotifier.showWakeCheckNotification(appContext)
             },
             onCancelWakeCheckNotification = {
-                WakeUpCheckNotificationHelper.cancelWakeCheckNotification(appContext)
+                WakeWaitAndCheckNotifier.cancelWakeCheckNotification(appContext)
             },
         )
         prepTransitionCoordinator = PrepTransitionCoordinator(

@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -211,10 +212,11 @@ fun WakeWaitScreen(
                         singleLine = true,
                         shape = MaterialTheme.shapes.small,
                         keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.VisiblePassword,
+                            keyboardType = KeyboardType.Password,
                             autoCorrectEnabled = false,
                             capitalization = KeyboardCapitalization.None,
                         ),
+                        visualTransformation = VisualTransformation.None,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.textPrimary),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = colors.accent,
