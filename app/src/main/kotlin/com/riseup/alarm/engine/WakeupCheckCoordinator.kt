@@ -141,7 +141,7 @@ object WakeupCheckNotificationHelper {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = NotificationCompat.Builder(appContext, WAKEUP_CHECK_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_alarm_notification)
+            .setSmallIcon(R.drawable.ic_stat_alarm)
             .setContentTitle(appContext.getString(R.string.app_name))
             .setContentText(appContext.getString(R.string.wakeup_check_notification_title))
             .setPriority(NotificationCompat.PRIORITY_HIGH)

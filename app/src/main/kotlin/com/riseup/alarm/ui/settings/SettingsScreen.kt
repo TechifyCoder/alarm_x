@@ -252,6 +252,47 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
+                    text = stringResource(R.string.settings_reduce_motion_label),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.textPrimary,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = RiseupSpacing.Space12),
+                )
+                Switch(
+                    checked = userSettings.reduceMotion,
+                    onCheckedChange = { enabled ->
+                        heightScope.launch {
+                            AppContainer.settingsStore.setReduceMotion(enabled)
+                        }
+                    },
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = colors.onAccent,
+                        checkedTrackColor = colors.accent,
+                        checkedBorderColor = colors.accent,
+                        uncheckedThumbColor = colors.textMuted,
+                        uncheckedTrackColor = colors.surfaceHigh,
+                        uncheckedBorderColor = colors.outline,
+                    ),
+                )
+            }
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = colors.surface,
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(width = 1.dp, color = colors.outline),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .padding(horizontal = RiseupSpacing.Space16, vertical = RiseupSpacing.Space8),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
                     text = stringResource(R.string.settings_emergency_passes_label),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.textPrimary,

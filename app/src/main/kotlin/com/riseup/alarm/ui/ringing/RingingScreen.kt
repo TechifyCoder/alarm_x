@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,10 +35,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.data.decodeMissions
@@ -47,6 +54,7 @@ import com.riseup.alarm.session.AlarmSession
 import com.riseup.alarm.session.RingReason
 import com.riseup.alarm.session.SessionEvent
 import com.riseup.alarm.ui.home.formatAlarmTime
+import com.riseup.alarm.ui.theme.RiseupColors
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
 import java.time.Instant
@@ -54,6 +62,18 @@ import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+const val RINGING_GLOW_STATIC_ALPHA = 0.60f
+
+fun shouldAnimateRingingGlow(reduceMotion: Boolean, isScreenVisible: Boolean): Boolean =
+    !reduceMotion && isScreenVisible
+
+fun ringingGlowColorPair(ringReason: RingReason, colors: RiseupColors): Pair<Color, Color> =
+    if (ringReason == RingReason.RELAPSE) {
+        colors.danger to colors.accent
+    } else {
+        colors.accent to colors.accentAlt
+    }
 
 @Composable
 fun RingingScreen(
@@ -65,11 +85,28 @@ fun RingingScreen(
     }
 
     val colors = RiseupThemeTokens.colors
+    val reduceMotion = RiseupThemeTokens.reduceMotion
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
     val testAlarmLabel = stringResource(R.string.ringing_test_alarm_label)
     val relapseLabel = stringResource(R.string.ringing_relapse_label)
+
+    var isScreenVisible by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> isScreenVisible = true
+                Lifecycle.Event.ON_STOP -> isScreenVisible = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var label by remember(session.alarmId, session.ringReason) {
         mutableStateOf(
@@ -112,27 +149,26 @@ fun RingingScreen(
         }
     }
 
-    val (currentIndex, safeTotal) = missionCounterIndices(session.missionIndex, totalMissions)
-    val formattedTime = formatAlarmTime(displayHour, displayMinute, is24Hour)
+    val (currentIndex, safeTotal) = remember(session.missionIndex, totalMissions) {
+        missionCounterIndices(session.missionIndex, totalMissions)
+    }
+    val formattedTime = remember(displayHour, displayMinute, is24Hour) {
+        formatAlarmTime(displayHour, displayMinute, is24Hour)
+    }
 
-    val pulseTransition = rememberInfiniteTransition(label = "ringing_glow")
-    val glowStrength by pulseTransition.animateFloat(
-        initialValue = 0.20f,
-        targetValue = 0.36f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "glow_strength",
-    )
-
-    val glowBrush = Brush.radialGradient(
-        colors = listOf(
-            colors.accentAlt.copy(alpha = glowStrength),
-            colors.danger.copy(alpha = glowStrength * 0.7f),
-            colors.background.copy(alpha = 0f),
-        ),
-    )
+    val (glowStart, glowEnd) = remember(session.ringReason, colors) {
+        ringingGlowColorPair(session.ringReason, colors)
+    }
+    val glowBrush = remember(glowStart, glowEnd, colors.background) {
+        Brush.radialGradient(
+            colors = listOf(
+                glowStart.copy(alpha = 0.72f),
+                glowEnd.copy(alpha = 0.45f),
+                colors.background.copy(alpha = 0f),
+            ),
+        )
+    }
+    val animateGlow = shouldAnimateRingingGlow(reduceMotion, isScreenVisible)
 
     Column(
         modifier = modifier
@@ -144,13 +180,27 @@ fun RingingScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(brush = glowBrush)
-                .padding(vertical = RiseupSpacing.Space32, horizontal = RiseupSpacing.Space16),
+            modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
+            if (animateGlow) {
+                AnimatedRingingGlowLayer(
+                    brush = glowBrush,
+                    modifier = Modifier.matchParentSize(),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer { alpha = RINGING_GLOW_STATIC_ALPHA }
+                        .background(brush = glowBrush),
+                )
+            }
             Column(
+                modifier = Modifier.padding(
+                    vertical = RiseupSpacing.Space32,
+                    horizontal = RiseupSpacing.Space16,
+                ),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
             ) {
@@ -192,7 +242,7 @@ fun RingingScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 56.dp),
-            shape = MaterialTheme.shapes.small,
+            shape = CircleShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = colors.accent,
                 contentColor = colors.onAccent,
@@ -217,5 +267,27 @@ fun RingingScreen(
     EmergencyExitBottomSheet(
         visible = showEmergencySheet,
         onDismiss = { showEmergencySheet = false },
+    )
+}
+
+@Composable
+private fun AnimatedRingingGlowLayer(
+    brush: Brush,
+    modifier: Modifier = Modifier,
+) {
+    val pulseTransition = rememberInfiniteTransition(label = "ringing_glow")
+    val glowAlphaState = pulseTransition.animateFloat(
+        initialValue = 0.30f,
+        targetValue = 0.70f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "glow_alpha",
+    )
+    Box(
+        modifier = modifier
+            .graphicsLayer { alpha = glowAlphaState.value }
+            .background(brush = brush),
     )
 }

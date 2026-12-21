@@ -1,6 +1,7 @@
 package com.riseup.alarm.ui.settings
 
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,8 +45,8 @@ fun ReliabilityGateDialog(
         confirmButton = {
             Button(
                 onClick = onFixNow,
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.defaultMinSize(minHeight = 56.dp),
+                shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.accent,
                     contentColor = colors.onAccent,

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -335,8 +336,8 @@ fun ReliabilityScreen(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp),
-                        shape = MaterialTheme.shapes.small,
+                            .defaultMinSize(minHeight = 56.dp),
+                        shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.accent,
                             contentColor = colors.onAccent,
@@ -378,8 +379,8 @@ fun ReliabilityScreen(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp),
-                        shape = MaterialTheme.shapes.small,
+                            .defaultMinSize(minHeight = 56.dp),
+                        shape = CircleShape,
                         border = BorderStroke(width = 1.dp, color = colors.outline),
                     ) {
                         Text(
@@ -570,8 +571,8 @@ private fun ReliabilityCheckRow(
             }
             OutlinedButton(
                 onClick = onActionClick,
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.defaultMinSize(minHeight = 56.dp),
+                shape = CircleShape,
                 border = BorderStroke(width = 1.dp, color = colors.outline),
             ) {
                 Text(

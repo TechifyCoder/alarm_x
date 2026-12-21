@@ -26,6 +26,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,12 +40,33 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.riseup.alarm.R
 import com.riseup.alarm.data.Alarm
 import com.riseup.alarm.data.MissionConfig
-import com.riseup.alarm.data.decodeMissions
+import com.riseup.alarm.ui.icons.MathsOutlineIcon
+import com.riseup.alarm.ui.icons.RunningOutlineIcon
+import com.riseup.alarm.ui.icons.SquatsOutlineIcon
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
+import com.riseup.alarm.ui.theme.RiseupTypeScale
+import kotlinx.coroutines.flow.StateFlow
+
+@Composable
+internal fun HeroNextAlarmCardHost(
+    heroTimerStateFlow: StateFlow<HeroTimerState>,
+    is24Hour: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val heroState by heroTimerStateFlow.collectAsStateWithLifecycle()
+    HeroNextAlarmCard(
+        nextTriggerMillis = heroState.nextTriggerMillis,
+        nextAlarm = heroState.nextAlarm,
+        nowMillis = heroState.nowMillis,
+        is24Hour = is24Hour,
+        modifier = modifier,
+    )
+}
 
 @Composable
 internal fun HeroNextAlarmCard(
@@ -57,6 +79,16 @@ internal fun HeroNextAlarmCard(
     val colors = RiseupThemeTokens.colors
     val gradient = remember(colors.accent, colors.accentAlt) {
         Brush.linearGradient(colors = listOf(colors.accent, colors.accentAlt))
+    }
+    val countdownParts by remember(nextTriggerMillis, nowMillis) {
+        derivedStateOf {
+            nextTriggerMillis?.let { classifyCountdown(it - nowMillis) }
+        }
+    }
+    val formattedNextTime by remember(nextAlarm?.hour, nextAlarm?.minute, is24Hour) {
+        derivedStateOf {
+            nextAlarm?.let { formatAlarmTime(it.hour, it.minute, is24Hour) }
+        }
     }
 
     Box(
@@ -72,22 +104,21 @@ internal fun HeroNextAlarmCard(
                 style = MaterialTheme.typography.labelMedium,
                 color = colors.onAccent,
             )
-            if (nextTriggerMillis == null || nextAlarm == null) {
+            if (countdownParts == null || nextAlarm == null || formattedNextTime == null) {
                 Text(
                     text = stringResource(R.string.hero_no_alarm),
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.onAccent,
                 )
             } else {
-                val countdown = localizedCountdown(nextTriggerMillis - nowMillis)
+                val countdown = localizedCountdown(countdownParts!!)
                 Text(
                     text = stringResource(R.string.hero_countdown_in, countdown),
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.onAccent,
                 )
-                val formattedTime = formatAlarmTime(nextAlarm.hour, nextAlarm.minute, is24Hour)
                 Text(
-                    text = formattedTime,
+                    text = formattedNextTime!!,
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = colors.onAccent,
                 )
@@ -104,8 +135,8 @@ internal fun HeroNextAlarmCard(
 }
 
 @Composable
-private fun localizedCountdown(remainingMs: Long): String =
-    when (val parts = classifyCountdown(remainingMs)) {
+private fun localizedCountdown(parts: CountdownFormat): String =
+    when (parts) {
         CountdownFormat.LessThanOneMinute -> stringResource(R.string.countdown_less_than_min)
         is CountdownFormat.Minutes -> stringResource(R.string.countdown_minutes, parts.minutes)
         is CountdownFormat.HoursMinutes ->
@@ -117,7 +148,7 @@ private fun localizedCountdown(remainingMs: Long): String =
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun AlarmCard(
-    alarm: Alarm,
+    alarm: AlarmCardUiModel,
     is24Hour: Boolean,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
@@ -126,16 +157,24 @@ internal fun AlarmCard(
 ) {
     val colors = RiseupThemeTokens.colors
     var menuExpanded by remember { mutableStateOf(false) }
-    val missions = remember(alarm.missionsJson) { decodeMissions(alarm.missionsJson) }
-    val formattedTime = remember(alarm.hour, alarm.minute, is24Hour) {
-        formatAlarmTime(alarm.hour, alarm.minute, is24Hour)
+    val formattedTime by remember(alarm.hour, alarm.minute, is24Hour) {
+        derivedStateOf { formatAlarmTime(alarm.hour, alarm.minute, is24Hour) }
+    }
+    val repeatSummary = localizedRepeatSummary(alarm.repeatDaysMask)
+    val subtitle by remember(repeatSummary, alarm.label) {
+        derivedStateOf {
+            if (alarm.label.isNotBlank()) "$repeatSummary · ${alarm.label}" else repeatSummary
+        }
     }
     val switchDesc = stringResource(R.string.alarm_switch_description, formattedTime)
+    val timeColor = if (alarm.enabled) colors.textPrimary else colors.textMuted
+    val iconTint = if (alarm.enabled) colors.accent else colors.textMuted
 
     Box(modifier = modifier.fillMaxWidth()) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
+                .defaultMinSize(minHeight = 88.dp)
                 .clip(MaterialTheme.shapes.medium)
                 .combinedClickable(
                     onClick = onClick,
@@ -145,83 +184,67 @@ internal fun AlarmCard(
             shape = MaterialTheme.shapes.medium,
             border = BorderStroke(width = 1.dp, color = colors.outline),
         ) {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(RiseupSpacing.Space16),
-                verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space12),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = RiseupSpacing.Space12),
+                    verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space4),
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = RiseupSpacing.Space12),
-                        verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space4),
-                    ) {
-                        Text(
-                            text = formattedTime,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = colors.textPrimary,
-                        )
-                        if (alarm.label.isNotBlank()) {
-                            Text(
-                                text = alarm.label,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = colors.textMuted,
-                            )
-                        }
-                    }
-                    Switch(
-                        checked = alarm.enabled,
-                        onCheckedChange = onToggle,
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                            .semantics { contentDescription = switchDesc },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.onAccent,
-                            checkedTrackColor = colors.accent,
-                            checkedBorderColor = colors.accent,
-                            uncheckedThumbColor = colors.textMuted,
-                            uncheckedTrackColor = colors.surfaceHigh,
-                            uncheckedBorderColor = colors.outline,
-                        ),
+                    Text(
+                        text = formattedTime,
+                        style = RiseupTypeScale.TimeLarge,
+                        color = timeColor,
                     )
-                }
-
-                DayDotsRow(repeatDaysMask = alarm.repeatDaysMask)
-
-                if (missions.isNotEmpty()) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
-                        verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
-                    ) {
-                        missions.forEach { mission ->
-                            val labelRes = when (mission) {
-                                is MissionConfig.Maths -> R.string.mission_maths
-                                is MissionConfig.Squats -> R.string.mission_squats
-                                is MissionConfig.Running -> R.string.mission_running
-                            }
-                            Surface(
-                                color = colors.surfaceHigh,
-                                shape = MaterialTheme.shapes.small,
-                            ) {
-                                Text(
-                                    text = stringResource(labelRes),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = colors.textPrimary,
-                                    modifier = Modifier.padding(
-                                        horizontal = RiseupSpacing.Space12,
-                                        vertical = RiseupSpacing.Space4,
-                                    ),
-                                )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.textMuted,
+                    )
+                    if (alarm.missions.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
+                            verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space4),
+                            modifier = Modifier.padding(top = RiseupSpacing.Space4),
+                        ) {
+                            alarm.missions.forEach { mission ->
+                                val descRes = when (mission) {
+                                    is MissionConfig.Maths -> R.string.mission_maths
+                                    is MissionConfig.Squats -> R.string.mission_squats
+                                    is MissionConfig.Running -> R.string.mission_running
+                                }
+                                val desc = stringResource(descRes)
+                                val iconModifier = Modifier.semantics { contentDescription = desc }
+                                when (mission) {
+                                    is MissionConfig.Maths -> MathsOutlineIcon(tint = iconTint, modifier = iconModifier)
+                                    is MissionConfig.Squats -> SquatsOutlineIcon(tint = iconTint, modifier = iconModifier)
+                                    is MissionConfig.Running -> RunningOutlineIcon(tint = iconTint, modifier = iconModifier)
+                                }
                             }
                         }
                     }
                 }
+                Switch(
+                    checked = alarm.enabled,
+                    onCheckedChange = onToggle,
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .semantics { contentDescription = switchDesc },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = colors.onAccent,
+                        checkedTrackColor = colors.accent,
+                        checkedBorderColor = colors.accent,
+                        uncheckedThumbColor = colors.textMuted,
+                        uncheckedTrackColor = colors.surfaceHigh,
+                        uncheckedBorderColor = colors.outline,
+                    ),
+                )
             }
         }
 
@@ -248,51 +271,25 @@ internal fun AlarmCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DayDotsRow(repeatDaysMask: Int) {
-    val colors = RiseupThemeTokens.colors
-    if (repeatDaysMask == 0) {
-        Text(
-            text = stringResource(R.string.alarm_once),
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.textMuted,
-        )
-        return
-    }
-
-    val dayLabels = listOf(
-        R.string.day_mon,
-        R.string.day_tue,
-        R.string.day_wed,
-        R.string.day_thu,
-        R.string.day_fri,
-        R.string.day_sat,
-        R.string.day_sun,
-    )
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
-        verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space4),
-    ) {
-        dayLabels.forEachIndexed { index, labelRes ->
-            val active = (repeatDaysMask and (1 shl index)) != 0
-            Box(
-                modifier = Modifier
-                    .sizeIn(minWidth = 24.dp, minHeight = 24.dp)
-                    .clip(CircleShape)
-                    .background(if (active) colors.accent else colors.surfaceHigh)
-                    .padding(horizontal = RiseupSpacing.Space4, vertical = RiseupSpacing.Space4),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(labelRes),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (active) colors.onAccent else colors.textMuted,
-                )
-            }
+private fun localizedRepeatSummary(repeatDaysMask: Int): String =
+    when (val summary = classifyRepeatSummary(repeatDaysMask)) {
+        RepeatSummary.Once -> stringResource(R.string.alarm_once)
+        RepeatSummary.EveryDay -> stringResource(R.string.repeat_every_day)
+        RepeatSummary.Weekdays -> stringResource(R.string.repeat_weekdays)
+        is RepeatSummary.Days -> {
+            val resIds = listOf(
+                R.string.repeat_short_mon,
+                R.string.repeat_short_tue,
+                R.string.repeat_short_wed,
+                R.string.repeat_short_thu,
+                R.string.repeat_short_fri,
+                R.string.repeat_short_sat,
+                R.string.repeat_short_sun,
+            )
+            summary.dayIndices.joinToString(separator = " ") { index -> stringResource(resIds[index]) }
         }
     }
-}
 
 @Composable
 internal fun LoadingSkeletonCards(modifier: Modifier = Modifier) {
@@ -373,8 +370,8 @@ internal fun EmptyAlarmsCard(
                 onClick = onAddAlarm,
                 modifier = Modifier
                     .padding(top = RiseupSpacing.Space4)
-                    .defaultMinSize(minHeight = 48.dp),
-                shape = MaterialTheme.shapes.small,
+                    .defaultMinSize(minHeight = 56.dp),
+                shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.accent,
                     contentColor = colors.onAccent,
@@ -414,8 +411,8 @@ internal fun ErrorAlarmsCard(
             )
             Button(
                 onClick = onRetry,
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.defaultMinSize(minHeight = 56.dp),
+                shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.accent,
                     contentColor = colors.onAccent,

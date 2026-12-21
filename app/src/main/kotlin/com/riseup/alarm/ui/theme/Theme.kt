@@ -87,12 +87,18 @@ object RiseupThemeTokens {
         @Composable
         @ReadOnlyComposable
         get() = LocalRiseupColors.current
+
+    val reduceMotion: Boolean
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalReduceMotion.current
 }
 
 @Composable
 fun RiseupTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
+    reduceMotion: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val riseupColors = if (darkTheme) RiseupDarkColors else RiseupLightColors
@@ -105,7 +111,10 @@ fun RiseupTheme(
         else -> LightColorScheme
     }
 
-    CompositionLocalProvider(LocalRiseupColors provides riseupColors) {
+    CompositionLocalProvider(
+        LocalRiseupColors provides riseupColors,
+        LocalReduceMotion provides reduceMotion,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = RiseupTypography,

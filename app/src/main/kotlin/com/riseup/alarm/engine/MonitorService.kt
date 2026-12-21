@@ -214,7 +214,7 @@ class MonitorService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Builder(this, MONITOR_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_alarm_notification)
+            .setSmallIcon(R.drawable.ic_stat_alarm)
             .setContentTitle(getString(R.string.monitor_status_title))
             .setContentText(getString(R.string.notification_monitor_text, minutesLeft.coerceAtLeast(0)))
             .setPriority(NotificationCompat.PRIORITY_LOW)

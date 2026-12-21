@@ -25,6 +25,7 @@ data class UserSettings(
     val emergencyPassesPerMonth: Int = SettingsStore.DEFAULT_EMERGENCY_PASSES_PER_MONTH,
     val emergencyUsedThisMonth: Int = 0,
     val emergencyMonthKey: String = "",
+    val reduceMotion: Boolean = false,
 )
 
 class SettingsStore(
@@ -42,6 +43,7 @@ class SettingsStore(
                 .coerceIn(MIN_EMERGENCY_PASSES, MAX_EMERGENCY_PASSES),
             emergencyUsedThisMonth = (prefs[KEY_EMERGENCY_USED_THIS_MONTH] ?: 0).coerceAtLeast(0),
             emergencyMonthKey = prefs[KEY_EMERGENCY_MONTH_KEY].orEmpty(),
+            reduceMotion = prefs[KEY_REDUCE_MOTION] ?: false,
         )
     }
 
@@ -77,6 +79,12 @@ class SettingsStore(
         }
     }
 
+    suspend fun setReduceMotion(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_REDUCE_MOTION] = enabled
+        }
+    }
+
     suspend fun syncEmergencyMonth(currentMonthKey: String): UserSettings {
         var latest = UserSettings()
         dataStore.edit { prefs ->
@@ -101,6 +109,7 @@ class SettingsStore(
                     .coerceIn(MIN_EMERGENCY_PASSES, MAX_EMERGENCY_PASSES),
                 emergencyUsedThisMonth = used,
                 emergencyMonthKey = currentMonthKey,
+                reduceMotion = prefs[KEY_REDUCE_MOTION] ?: false,
             )
         }
         return latest
@@ -146,5 +155,6 @@ class SettingsStore(
         private val KEY_EMERGENCY_PASSES_PER_MONTH = intPreferencesKey("emergency_passes_per_month")
         private val KEY_EMERGENCY_USED_THIS_MONTH = intPreferencesKey("emergency_used_this_month")
         private val KEY_EMERGENCY_MONTH_KEY = stringPreferencesKey("emergency_month_key")
+        private val KEY_REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
     }
 }

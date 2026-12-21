@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -206,7 +207,7 @@ fun EmergencyExitBottomSheet(
                         )
                     },
                 color = buttonContainer,
-                shape = MaterialTheme.shapes.small,
+                shape = CircleShape,
                 border = BorderStroke(
                     width = 1.dp,
                     color = if (passStatus.beyondLimit) colors.danger else colors.accent,
@@ -271,7 +272,7 @@ fun EmergencyExitBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 56.dp),
-                shape = MaterialTheme.shapes.small,
+                shape = CircleShape,
                 border = BorderStroke(width = 1.dp, color = colors.outline),
             ) {
                 Text(

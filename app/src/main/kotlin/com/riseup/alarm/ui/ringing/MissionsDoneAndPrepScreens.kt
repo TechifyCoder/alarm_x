@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -120,7 +121,7 @@ fun MissionsDoneScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 56.dp),
-                shape = MaterialTheme.shapes.small,
+                shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.accent,
                     contentColor = colors.onAccent,
@@ -158,7 +159,7 @@ fun MissionsDoneScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 56.dp),
-                    shape = MaterialTheme.shapes.small,
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.accent,
                         contentColor = colors.onAccent,
@@ -184,7 +185,7 @@ fun MissionsDoneScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 56.dp),
-                        shape = MaterialTheme.shapes.small,
+                        shape = CircleShape,
                         border = BorderStroke(width = 1.dp, color = colors.outline),
                     ) {
                         Text(
@@ -289,7 +290,7 @@ fun PrepScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 56.dp),
-            shape = MaterialTheme.shapes.small,
+            shape = CircleShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = colors.accent,
                 contentColor = colors.onAccent,

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +50,7 @@ fun MathsMissionRunner(
 ) {
     val context = LocalContext.current
     val colors = RiseupThemeTokens.colors
+    val reduceMotion = RiseupThemeTokens.reduceMotion
 
     val controller = remember(config) {
         MathsMissionController(
@@ -63,8 +65,10 @@ fun MathsMissionRunner(
     val uiState by controller.state.collectAsState()
     val shakeOffset = remember { Animatable(0f) }
 
-    LaunchedEffect(uiState.shakeCount) {
-        if (uiState.shakeCount > 0) {
+    LaunchedEffect(uiState.shakeCount, reduceMotion) {
+        if (reduceMotion) {
+            shakeOffset.snapTo(0f)
+        } else if (uiState.shakeCount > 0) {
             listOf(-18f, 18f, -12f, 12f, -6f, 6f, 0f).forEach { target ->
                 shakeOffset.animateTo(target, animationSpec = tween(durationMillis = 40))
             }
@@ -197,7 +201,7 @@ fun MathsMissionRunner(
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = 56.dp),
-                    shape = MaterialTheme.shapes.small,
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.accent,
                         contentColor = colors.onAccent,

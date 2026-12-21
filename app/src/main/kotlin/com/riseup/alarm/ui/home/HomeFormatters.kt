@@ -90,3 +90,31 @@ fun formatAlarmTime(hour: Int, minute: Int, is24Hour: Boolean): String {
     val time = LocalTime.of(hour.coerceIn(0, 23), minute.coerceIn(0, 59))
     return if (is24Hour) time.format(FORMAT_24H) else time.format(FORMAT_12H)
 }
+
+const val REPEAT_MASK_WEEKDAYS = 0b0011111
+const val REPEAT_MASK_EVERY_DAY = 0b1111111
+
+sealed interface RepeatSummary {
+    data object Once : RepeatSummary
+    data object Weekdays : RepeatSummary
+    data object EveryDay : RepeatSummary
+    data class Days(val dayIndices: List<Int>) : RepeatSummary
+}
+
+private val SHORT_DAY_NAMES = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+fun classifyRepeatSummary(repeatDaysMask: Int): RepeatSummary = when (val mask = repeatDaysMask and REPEAT_MASK_EVERY_DAY) {
+    0 -> RepeatSummary.Once
+    REPEAT_MASK_EVERY_DAY -> RepeatSummary.EveryDay
+    REPEAT_MASK_WEEKDAYS -> RepeatSummary.Weekdays
+    else -> RepeatSummary.Days(
+        dayIndices = (0..6).filter { index -> (mask and (1 shl index)) != 0 },
+    )
+}
+
+fun formatRepeatSummary(repeatDaysMask: Int): String = when (val summary = classifyRepeatSummary(repeatDaysMask)) {
+    RepeatSummary.Once -> "Once"
+    RepeatSummary.EveryDay -> "Every day"
+    RepeatSummary.Weekdays -> "Weekdays"
+    is RepeatSummary.Days -> summary.dayIndices.joinToString(separator = " ") { SHORT_DAY_NAMES[it] }
+}

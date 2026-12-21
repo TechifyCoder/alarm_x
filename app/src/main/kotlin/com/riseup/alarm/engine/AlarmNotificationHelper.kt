@@ -57,7 +57,7 @@ object AlarmNotificationHelper {
         )
 
         val notification = NotificationCompat.Builder(context, ALARM_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_alarm_notification)
+            .setSmallIcon(R.drawable.ic_stat_alarm)
             .setContentTitle(context.getString(R.string.app_name))
             .setContentText(context.getString(R.string.notification_alarm_text))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -100,7 +100,7 @@ object AlarmNotificationHelper {
         )
 
         val notification = NotificationCompat.Builder(context, ALARM_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_alarm_notification)
+            .setSmallIcon(R.drawable.ic_stat_alarm)
             .setContentTitle(context.getString(R.string.app_name))
             .setContentText(context.getString(R.string.notification_ringing_body))
             .setPriority(NotificationCompat.PRIORITY_MAX)

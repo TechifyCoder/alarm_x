@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -207,8 +208,8 @@ fun EditAlarmScreen(
                                 enabled = !uiState.isSaving,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .defaultMinSize(minHeight = 48.dp),
-                                shape = MaterialTheme.shapes.small,
+                                    .defaultMinSize(minHeight = 56.dp),
+                                shape = CircleShape,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colors.accent,
                                     contentColor = colors.onAccent,
@@ -247,8 +248,8 @@ fun EditAlarmScreen(
                     ValidationBanner(message = stringResource(R.string.error_alarm_not_found))
                     Button(
                         onClick = onBack,
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.defaultMinSize(minHeight = 56.dp),
+                        shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.accent,
                             contentColor = colors.onAccent,
@@ -401,8 +402,8 @@ fun EditAlarmScreen(
                         showDiscardDialog = false
                         onBack()
                     },
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.defaultMinSize(minHeight = 56.dp),
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.danger,
                         contentColor = colors.onAccent,

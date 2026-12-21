@@ -12,6 +12,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -106,8 +107,8 @@ fun rememberAddAlarmWithNotificationFlow(
                             onProceed()
                         }
                     },
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.defaultMinSize(minHeight = 56.dp),
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.accent,
                         contentColor = colors.onAccent,
@@ -166,8 +167,8 @@ fun rememberAddAlarmWithNotificationFlow(
                         showDeniedDialog = false
                         openAppNotificationSettings(context)
                     },
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.defaultMinSize(minHeight = 56.dp),
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.accent,
                         contentColor = colors.onAccent,
@@ -254,8 +255,8 @@ fun ExactAlarmDeniedDialog(
                     onDismiss()
                     openExactAlarmSettings(context)
                 },
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.defaultMinSize(minHeight = 56.dp),
+                shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.accent,
                     contentColor = colors.onAccent,

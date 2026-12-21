@@ -359,3 +359,97 @@ fun CheckboxOutlineIcon(
         }
     }
 }
+
+/** Rounded-outline maths mission icon drawn directly in Compose. */
+@Composable
+fun MathsOutlineIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(IconSize)) {
+        val strokeWidth = IconStrokeWidth.toPx()
+        val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val w = size.width
+        val h = size.height
+        val inset = w * 0.14f
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(inset, inset),
+            size = Size(w - inset * 2f, h - inset * 2f),
+            cornerRadius = CornerRadius(w * 0.16f, w * 0.16f),
+            style = stroke,
+        )
+        // Plus sign (top-left)
+        drawLine(tint, Offset(w * 0.36f, h * 0.28f), Offset(w * 0.36f, h * 0.44f), strokeWidth, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.28f, h * 0.36f), Offset(w * 0.44f, h * 0.36f), strokeWidth, StrokeCap.Round)
+        // Minus sign (top-right)
+        drawLine(tint, Offset(w * 0.58f, h * 0.36f), Offset(w * 0.72f, h * 0.36f), strokeWidth, StrokeCap.Round)
+        // Equals sign (bottom)
+        drawLine(tint, Offset(w * 0.30f, h * 0.62f), Offset(w * 0.70f, h * 0.62f), strokeWidth, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.30f, h * 0.72f), Offset(w * 0.70f, h * 0.72f), strokeWidth, StrokeCap.Round)
+    }
+}
+
+/** Rounded-outline squats mission icon drawn directly in Compose. */
+@Composable
+fun SquatsOutlineIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(IconSize)) {
+        val strokeWidth = IconStrokeWidth.toPx()
+        val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val w = size.width
+        val h = size.height
+        // Head
+        drawCircle(
+            color = tint,
+            radius = w * 0.11f,
+            center = Offset(w * 0.50f, h * 0.22f),
+            style = stroke,
+        )
+        // Torso
+        drawLine(tint, Offset(w * 0.50f, h * 0.34f), Offset(w * 0.46f, h * 0.56f), strokeWidth, StrokeCap.Round)
+        // Arms forward for balance
+        drawLine(tint, Offset(w * 0.50f, h * 0.40f), Offset(w * 0.76f, h * 0.42f), strokeWidth, StrokeCap.Round)
+        // Thighs bent out and down
+        drawLine(tint, Offset(w * 0.46f, h * 0.56f), Offset(w * 0.70f, h * 0.62f), strokeWidth, StrokeCap.Round)
+        // Shins straight to floor
+        drawLine(tint, Offset(w * 0.70f, h * 0.62f), Offset(w * 0.64f, h * 0.86f), strokeWidth, StrokeCap.Round)
+        // Back knee suggestion
+        drawLine(tint, Offset(w * 0.46f, h * 0.56f), Offset(w * 0.28f, h * 0.68f), strokeWidth, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.28f, h * 0.68f), Offset(w * 0.36f, h * 0.86f), strokeWidth, StrokeCap.Round)
+    }
+}
+
+/** Rounded-outline running mission icon drawn directly in Compose. */
+@Composable
+fun RunningOutlineIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(IconSize)) {
+        val strokeWidth = IconStrokeWidth.toPx()
+        val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val w = size.width
+        val h = size.height
+        // Head
+        drawCircle(
+            color = tint,
+            radius = w * 0.11f,
+            center = Offset(w * 0.62f, h * 0.22f),
+            style = stroke,
+        )
+        // Forward-leaning torso
+        drawLine(tint, Offset(w * 0.56f, h * 0.34f), Offset(w * 0.44f, h * 0.58f), strokeWidth, StrokeCap.Round)
+        // Arms
+        drawLine(tint, Offset(w * 0.52f, h * 0.40f), Offset(w * 0.76f, h * 0.46f), strokeWidth, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.52f, h * 0.40f), Offset(w * 0.28f, h * 0.46f), strokeWidth, StrokeCap.Round)
+        // Front striding leg
+        drawLine(tint, Offset(w * 0.44f, h * 0.58f), Offset(w * 0.68f, h * 0.68f), strokeWidth, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.68f, h * 0.68f), Offset(w * 0.76f, h * 0.86f), strokeWidth, StrokeCap.Round)
+        // Trailing leg
+        drawLine(tint, Offset(w * 0.44f, h * 0.58f), Offset(w * 0.28f, h * 0.72f), strokeWidth, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.28f, h * 0.72f), Offset(w * 0.20f, h * 0.84f), strokeWidth, StrokeCap.Round)
+    }
+}

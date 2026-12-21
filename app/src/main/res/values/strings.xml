@@ -332,4 +332,12 @@
     <string name="settings_inactivity_check_label">Inactivity check (min)</string>
     <string name="settings_study_session_length_label">Study session length (min)</string>
     <string name="settings_minutes_value">%1$d min</string>
+    <string name="settings_reduce_motion_label">Reduce motion</string>
+    <string name="repeat_short_mon">Mon</string>
+    <string name="repeat_short_tue">Tue</string>
+    <string name="repeat_short_wed">Wed</string>
+    <string name="repeat_short_thu">Thu</string>
+    <string name="repeat_short_fri">Fri</string>
+    <string name="repeat_short_sat">Sat</string>
+    <string name="repeat_short_sun">Sun</string>
 </resources>

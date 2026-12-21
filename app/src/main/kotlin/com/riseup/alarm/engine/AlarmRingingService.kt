@@ -227,7 +227,7 @@ class AlarmRingingService : Service() {
         )
 
         val builder = NotificationCompat.Builder(this, ALARM_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_alarm_notification)
+            .setSmallIcon(R.drawable.ic_stat_alarm)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(getString(R.string.notification_ringing_body))
             .setPriority(NotificationCompat.PRIORITY_MAX)

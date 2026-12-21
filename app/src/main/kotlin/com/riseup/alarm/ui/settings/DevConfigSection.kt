@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -224,8 +225,8 @@ fun DevConfigCard(
                     onClick = onReset,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp),
-                    shape = MaterialTheme.shapes.small,
+                        .defaultMinSize(minHeight = 56.dp),
+                    shape = CircleShape,
                     border = BorderStroke(width = 1.dp, color = colors.outline),
                 ) {
                     Text(

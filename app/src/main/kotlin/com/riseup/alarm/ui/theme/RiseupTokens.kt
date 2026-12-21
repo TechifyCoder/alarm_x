@@ -14,28 +14,39 @@ import androidx.compose.ui.unit.sp
 
 /**
  * Exact hex palette constants shared by Compose themes and JVM unit tests.
- * [ACCENT_ALT_HEX] is reserved strictly for the Home hero card and the ringing screen.
+ * [ACCENT_ALT_HEX] and [LIGHT_ACCENT_ALT_HEX] are reserved strictly for the Home hero card
+ * gradient and the ringing glow.
  */
 object RiseupPalette {
-    const val DARK_BACKGROUND_HEX = 0xFF0B0D12L
-    const val DARK_SURFACE_HEX = 0xFF14171FL
-    const val DARK_SURFACE_HIGH_HEX = 0xFF1B1F2AL
-    const val DARK_OUTLINE_HEX = 0xFF2A2F3CL
-    const val DARK_TEXT_PRIMARY_HEX = 0xFFF2F4F8L
-    const val DARK_TEXT_MUTED_HEX = 0xFF9AA3B2L
+    const val DARK_BACKGROUND_HEX = 0xFF0A100CL
+    const val DARK_SURFACE_HEX = 0xFF111A14L
+    const val DARK_SURFACE_HIGH_HEX = 0xFF18241CL
+    const val DARK_OUTLINE_HEX = 0xFF25382CL
+    const val DARK_TEXT_PRIMARY_HEX = 0xFFF0F7F2L
+    const val DARK_TEXT_MUTED_HEX = 0xFF9BB2A3L
+    const val DARK_ACCENT_HEX = 0xFF22C55EL
+    const val DARK_ACCENT_ALT_HEX = 0xFFB6F23AL
+    const val DARK_SUCCESS_HEX = 0xFF22C55EL
+    const val DARK_DANGER_HEX = 0xFFFF5A5FL
+    const val DARK_ON_ACCENT_HEX = 0xFF052E12L
 
-    const val LIGHT_BACKGROUND_HEX = 0xFFF5F6F8L
+    const val LIGHT_BACKGROUND_HEX = 0xFFF3F8F4L
     const val LIGHT_SURFACE_HEX = 0xFFFFFFFFL
-    const val LIGHT_SURFACE_HIGH_HEX = 0xFFECEFF4L
-    const val LIGHT_OUTLINE_HEX = 0xFFD5DAE3L
-    const val LIGHT_TEXT_PRIMARY_HEX = 0xFF0B0D12L
-    const val LIGHT_TEXT_MUTED_HEX = 0xFF525B6BL
+    const val LIGHT_SURFACE_HIGH_HEX = 0xFFE8F0EAL
+    const val LIGHT_OUTLINE_HEX = 0xFFCBD8CEL
+    const val LIGHT_TEXT_PRIMARY_HEX = 0xFF0F1A13L
+    const val LIGHT_TEXT_MUTED_HEX = 0xFF4B5F52L
+    const val LIGHT_ACCENT_HEX = 0xFF15803DL
+    const val LIGHT_ACCENT_ALT_HEX = 0xFF65A30DL
+    const val LIGHT_SUCCESS_HEX = 0xFF15803DL
+    const val LIGHT_DANGER_HEX = 0xFFD63D43L
+    const val LIGHT_ON_ACCENT_HEX = 0xFFFFFFFFL
 
-    const val ACCENT_HEX = 0xFFFF6A3DL
-    const val ACCENT_ALT_HEX = 0xFFFFB347L
-    const val SUCCESS_HEX = 0xFF3DF2C0L
-    const val DANGER_HEX = 0xFFFF4D5EL
-    const val ON_ACCENT_HEX = 0xFF0B0D12L
+    const val ACCENT_HEX = DARK_ACCENT_HEX
+    const val ACCENT_ALT_HEX = DARK_ACCENT_ALT_HEX
+    const val SUCCESS_HEX = DARK_SUCCESS_HEX
+    const val DANGER_HEX = DARK_DANGER_HEX
+    const val ON_ACCENT_HEX = DARK_ON_ACCENT_HEX
 }
 
 @Immutable
@@ -61,11 +72,11 @@ val RiseupDarkColors = RiseupColors(
     outline = Color(RiseupPalette.DARK_OUTLINE_HEX),
     textPrimary = Color(RiseupPalette.DARK_TEXT_PRIMARY_HEX),
     textMuted = Color(RiseupPalette.DARK_TEXT_MUTED_HEX),
-    accent = Color(RiseupPalette.ACCENT_HEX),
-    accentAlt = Color(RiseupPalette.ACCENT_ALT_HEX),
-    success = Color(RiseupPalette.SUCCESS_HEX),
-    danger = Color(RiseupPalette.DANGER_HEX),
-    onAccent = Color(RiseupPalette.ON_ACCENT_HEX),
+    accent = Color(RiseupPalette.DARK_ACCENT_HEX),
+    accentAlt = Color(RiseupPalette.DARK_ACCENT_ALT_HEX),
+    success = Color(RiseupPalette.DARK_SUCCESS_HEX),
+    danger = Color(RiseupPalette.DARK_DANGER_HEX),
+    onAccent = Color(RiseupPalette.DARK_ON_ACCENT_HEX),
 )
 
 val RiseupLightColors = RiseupColors(
@@ -75,14 +86,15 @@ val RiseupLightColors = RiseupColors(
     outline = Color(RiseupPalette.LIGHT_OUTLINE_HEX),
     textPrimary = Color(RiseupPalette.LIGHT_TEXT_PRIMARY_HEX),
     textMuted = Color(RiseupPalette.LIGHT_TEXT_MUTED_HEX),
-    accent = Color(RiseupPalette.ACCENT_HEX),
-    accentAlt = Color(RiseupPalette.ACCENT_ALT_HEX),
-    success = Color(RiseupPalette.SUCCESS_HEX),
-    danger = Color(RiseupPalette.DANGER_HEX),
-    onAccent = Color(RiseupPalette.ON_ACCENT_HEX),
+    accent = Color(RiseupPalette.LIGHT_ACCENT_HEX),
+    accentAlt = Color(RiseupPalette.LIGHT_ACCENT_ALT_HEX),
+    success = Color(RiseupPalette.LIGHT_SUCCESS_HEX),
+    danger = Color(RiseupPalette.LIGHT_DANGER_HEX),
+    onAccent = Color(RiseupPalette.LIGHT_ON_ACCENT_HEX),
 )
 
 val LocalRiseupColors = staticCompositionLocalOf { RiseupDarkColors }
+val LocalReduceMotion = staticCompositionLocalOf { false }
 
 object RiseupSpacing {
     val Space4 = 4.dp
@@ -113,6 +125,13 @@ object RiseupTypeScale {
         fontWeight = FontWeight.ExtraBold,
         fontSize = 72.sp,
         lineHeight = 80.sp,
+        fontFeatureSettings = "tnum",
+    )
+    val TimeLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 40.sp,
+        lineHeight = 46.sp,
         fontFeatureSettings = "tnum",
     )
     val Title = TextStyle(

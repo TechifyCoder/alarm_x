@@ -1,10 +1,13 @@
 package com.riseup.alarm.ui.home
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.riseup.alarm.data.Alarm
 import com.riseup.alarm.data.AlarmRepository
+import com.riseup.alarm.data.MissionConfig
+import com.riseup.alarm.data.decodeMissions
 import com.riseup.alarm.engine.AlarmSchedulerPort
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineDispatcher
@@ -28,15 +31,37 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+@Immutable
+data class AlarmCardUiModel(
+    val id: Long,
+    val hour: Int,
+    val minute: Int,
+    val repeatDaysMask: Int,
+    val label: String,
+    val enabled: Boolean,
+    val missions: List<MissionConfig>,
+    val rawAlarm: Alarm,
+)
+
+@Immutable
+data class HeroTimerState(
+    val nextTriggerMillis: Long? = null,
+    val nextAlarm: Alarm? = null,
+    val nowMillis: Long = 0L,
+)
+
+@Immutable
 sealed interface HomeUiState {
     data object Loading : HomeUiState
     data object Empty : HomeUiState
     data object Error : HomeUiState
+    @Immutable
     data class Content(
         val nextTriggerMillis: Long?,
         val alarms: List<Alarm>,
         val nextAlarm: Alarm? = null,
         val nowMillis: Long = 0L,
+        val alarmRows: List<AlarmCardUiModel> = emptyList(),
     ) : HomeUiState
 }
 
@@ -91,11 +116,47 @@ class HomeViewModel(
             .catch { emit(AlarmsLoadState.Error) }
     }
 
-    val uiState: StateFlow<HomeUiState> = combine(
+    private val effectiveAlarmsFlow: Flow<AlarmsLoadState> = combine(
         alarmsFlow,
-        tickerFlow,
         pendingToggles,
-    ) { loadState, nowMillis, pending ->
+    ) { loadState, pending ->
+        when (loadState) {
+            AlarmsLoadState.Loading -> AlarmsLoadState.Loading
+            AlarmsLoadState.Error -> AlarmsLoadState.Error
+            is AlarmsLoadState.Loaded -> AlarmsLoadState.Loaded(
+                alarms = loadState.alarms.map { alarm ->
+                    val override = pending[alarm.id]
+                    if (override != null) alarm.copy(enabled = override.second) else alarm
+                },
+            )
+        }
+    }
+
+    val heroTimerState: StateFlow<HeroTimerState> = combine(
+        effectiveAlarmsFlow,
+        tickerFlow,
+    ) { loadState, nowMillis ->
+        if (loadState is AlarmsLoadState.Loaded && loadState.alarms.isNotEmpty()) {
+            val nextSummary = findNextAlarm(
+                alarms = loadState.alarms,
+                nowMillis = nowMillis,
+                zoneId = zoneIdProvider(),
+            )
+            HeroTimerState(
+                nextTriggerMillis = nextSummary?.triggerMillis,
+                nextAlarm = nextSummary?.alarm,
+                nowMillis = nowMillis,
+            )
+        } else {
+            HeroTimerState(nowMillis = nowMillis)
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = HeroTimerState(),
+    )
+
+    val uiState: StateFlow<HomeUiState> = effectiveAlarmsFlow.map { loadState ->
         when (loadState) {
             AlarmsLoadState.Loading -> HomeUiState.Loading
             AlarmsLoadState.Error -> HomeUiState.Error
@@ -103,20 +164,30 @@ class HomeViewModel(
                 if (loadState.alarms.isEmpty()) {
                     HomeUiState.Empty
                 } else {
-                    val effectiveAlarms = loadState.alarms.map { alarm ->
-                        val override = pending[alarm.id]
-                        if (override != null) alarm.copy(enabled = override.second) else alarm
-                    }
+                    val nowMillis = clockMillis()
                     val nextSummary = findNextAlarm(
-                        alarms = effectiveAlarms,
+                        alarms = loadState.alarms,
                         nowMillis = nowMillis,
                         zoneId = zoneIdProvider(),
                     )
+                    val rows = loadState.alarms.map { alarm ->
+                        AlarmCardUiModel(
+                            id = alarm.id,
+                            hour = alarm.hour,
+                            minute = alarm.minute,
+                            repeatDaysMask = alarm.repeatDaysMask,
+                            label = alarm.label,
+                            enabled = alarm.enabled,
+                            missions = decodeMissions(alarm.missionsJson),
+                            rawAlarm = alarm,
+                        )
+                    }
                     HomeUiState.Content(
                         nextTriggerMillis = nextSummary?.triggerMillis,
-                        alarms = effectiveAlarms,
+                        alarms = loadState.alarms,
                         nextAlarm = nextSummary?.alarm,
                         nowMillis = nowMillis,
+                        alarmRows = rows,
                     )
                 }
             }

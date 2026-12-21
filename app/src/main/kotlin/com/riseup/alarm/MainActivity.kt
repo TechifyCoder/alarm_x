@@ -13,14 +13,19 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.riseup.alarm.engine.EXTRA_FROM_ALARM
 import com.riseup.alarm.engine.shouldKeepRinging
 import com.riseup.alarm.ui.navigation.RiseupNavigation
 import com.riseup.alarm.ui.theme.RiseupTheme
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -46,7 +51,20 @@ class MainActivity : ComponentActivity() {
     refreshSessionState()
     enableEdgeToEdge()
     setContent {
-      RiseupTheme { Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { RiseupNavigation() } }
+      val reduceMotionFlow = remember {
+        AppContainer.settingsStore.settings
+          .map { it.reduceMotion }
+          .distinctUntilChanged()
+      }
+      val reduceMotion by reduceMotionFlow.collectAsStateWithLifecycle(initialValue = false)
+      RiseupTheme(reduceMotion = reduceMotion) {
+        Surface(
+          modifier = Modifier.fillMaxSize(),
+          color = MaterialTheme.colorScheme.background,
+        ) {
+          RiseupNavigation()
+        }
+      }
     }
   }
 

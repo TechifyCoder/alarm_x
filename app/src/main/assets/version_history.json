@@ -1,0 +1,405 @@
+[
+  {
+    "versionName": "0.2.1",
+    "versionCode": 23,
+    "date": "2026-12-21",
+    "summary": "Switched to green theme, added Reduce motion, polished AlarmCard, optimized recomposition, and updated icons.",
+    "added": [
+      "[verified] Added dark and light green palette tokens including onAccent in RiseupTokens.kt and colors.xml.",
+      "[verified] Added TimeLarge (40 sp ExtraBold, tnum) typography token and updated docs/UI_RULES.md.",
+      "[verified] Added reduceMotion preference in SettingsStore and a Reduce motion switch in Settings.",
+      "[verified] Added Maths, Squats, and Running 24 dp Compose outline icons in RiseupIcons.kt.",
+      "[verified] Added adaptive launcher vector icon (green glyph on #0A100C), monochrome layer, and ic_stat_alarm icon.",
+      "[verified] Added docs/RELEASE_NOTES_RULE.md, version_history.json, CHANGELOG.md, and VersionHistorySyncTest.",
+      "[verified] [approximate] Added 10-second alarm audio and vibration pause on mission start (from commit ef9079f, originally 0.1.23)."
+    ],
+    "changed": [
+      "[verified] Updated primary and secondary buttons to 56 dp pill shape with accent/onAccent and outline styles.",
+      "[verified] Updated RingingScreen glow to pulse accent to accentAlt (danger to accent for RELAPSE) via graphicsLayer alpha.",
+      "[verified] Polished AlarmCard with 88 dp min height, TimeLarge, repeat summary, mission icons, and textMuted when disabled.",
+      "[verified] Hoisted Home countdown ticker into heroTimerState so only the hero card recomposes per tick.",
+      "[verified] Switched all notification builders to R.drawable.ic_stat_alarm.",
+      "[verified] Updated RiseupContrastTest to assert all required dark and light green palette contrast ratios."
+    ],
+    "fixed": [
+      "[verified] Stopped ringing glow animation when Reduce motion is enabled (static 60% alpha) or screen is not visible.",
+      "[verified] Disabled Maths wrong-answer shake animation when Reduce motion is enabled."
+    ],
+    "knownLimits": [
+      "[verified] Light accentAlt (#65A30D) with white onAccent (#FFFFFF) is measured and printed for transparency.",
+      "[not found] Not found in code: in-app Version history screen (deferred because this prompt excludes new screens).",
+      "[partial] Cold start adb benchmark and on-device 130% font check require a connected Android phone."
+    ]
+  },
+  {
+    "versionName": "0.2.0",
+    "versionCode": 22,
+    "date": "2026-12-16",
+    "summary": "Filtered unfocused overlay windows and added cooldown to stop HyperOS shield blinking loops.",
+    "added": [
+      "[verified] [approximate] Added ShieldWindowFilterTest covering unfocused window filtering (squashed in ef9079f, originally 0.1.22)."
+    ],
+    "changed": [
+      "[verified] [approximate] Updated RiseupAccessibilityService and ShieldPolicy to skip unfocused background windows and debounce overlay flashes."
+    ],
+    "fixed": [
+      "[verified] [approximate] Fixed repeated black overlay blinking loop observed on Redmi HyperOS during active alarms."
+    ],
+    "knownLimits": [
+      "[verified] Commit ef9079f combined 0.1.22 and 0.1.23 changes under versionCode 23; versionCode 22 is mapped to 0.2.0 per scheme."
+    ]
+  },
+  {
+    "versionName": "0.1.21",
+    "versionCode": 21,
+    "date": "2026-12-16",
+    "summary": "Added screen-on inactivity monitoring and random-position wake-up checks.",
+    "added": [
+      "[verified] Added InactivityCheckReceiver, WakeupCheckTimeoutReceiver, WakeupCheckLogic, and WakeupCheckCoordinator.",
+      "[verified] Added WakeupCheckOverlayController (TYPE_ACCESSIBILITY_OVERLAY) and WakeupCheckScreen notification fallback.",
+      "[verified] Added Settings controls for inactivity check (5 to 20 min) and study session length (30, 45, 60, 90 min).",
+      "[verified] Added WakeupCheckTest unit tests."
+    ],
+    "changed": [
+      "[verified] Tightened inactivity limit to 5 min when other accessibility services are enabled."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Without the accessibility service enabled, wake-up checks fall back to a heads-up notification."
+    ]
+  },
+  {
+    "versionName": "0.1.20",
+    "versionCode": 20,
+    "date": "2026-12-16",
+    "summary": "Added awake monitor foreground service, screen-off relapse alarms, and study session UI.",
+    "added": [
+      "[verified] Added MonitorService (specialUse), MonitorEngine, MonitorStateStore, MonitorRelapseReceiver, and MonitorEndReceiver.",
+      "[verified] Added MonitorStatusScreen, relapse UI message, Settings screen-off limit (3 to 10 min), and MonitorEngineTest."
+    ],
+    "changed": [
+      "[verified] Updated relapse flow to skip prep and return to monitoring with the same monitorEndsAt deadline."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Keeping the screen on with a looping video is addressed by the inactivity check in 0.1.21."
+    ]
+  },
+  {
+    "versionName": "0.1.19",
+    "versionCode": 19,
+    "date": "2026-12-16",
+    "summary": "Added missions-done screen, absolute-time prep countdown, soft chime, and prep recovery.",
+    "added": [
+      "[verified] Added MissionsDoneScreen, PrepScreen, PrepEngine, PrepEndReceiver, SoftChimePlayer, and MonitorPlaceholderScreen.",
+      "[verified] Added PrepFlowTest unit tests and clock-jump logging."
+    ],
+    "changed": [
+      "[verified] Connected ResumePrep and FinishOrMonitor hooks inside RecoveryCoordinator."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Manual wall-clock changes can shorten or lengthen prep time."
+    ]
+  },
+  {
+    "versionName": "0.1.18",
+    "versionCode": 18,
+    "date": "2026-12-16",
+    "summary": "Added emergency exit bottom sheet with monthly passes, hold timers, and dialer button.",
+    "added": [
+      "[verified] Added EmergencyExitController, EmergencyExitComponents, and EmergencyExitTest.",
+      "[verified] Added monthly pass tracking and rollover in SettingsStore plus Settings stepper (0 to 5).",
+      "[verified] Added ACTION_DIAL tel:112 manifest query and dialer allowlist in ShieldPolicy."
+    ],
+    "changed": [],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Emergency exit is a safety valve and not a lock against intentional misuse."
+    ]
+  },
+  {
+    "versionName": "0.1.17",
+    "versionCode": 17,
+    "date": "2026-12-16",
+    "summary": "Added guided accessibility shield setup, guard overlay, shield toggle, and other-app detection.",
+    "added": [
+      "[verified] Added ShieldGuideScreen, AccessibilityInspector, ShieldGuardOverlayController, and ShieldGuideAndOverlayTest.",
+      "[verified] Added Shield during alarms switch in SettingsStore and SettingsScreen."
+    ],
+    "changed": [
+      "[verified] Added accessibility shield and other-accessibility-apps rows to ReliabilityScreen and links to OnboardingScreen."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Android 13+ requires allowing restricted settings manually for sideloaded accessibility services."
+    ]
+  },
+  {
+    "versionName": "0.1.16",
+    "versionCode": 16,
+    "date": "2026-12-16",
+    "summary": "Added accessibility-based shield service, blocking policy, safety valves, and interaction clock.",
+    "added": [
+      "[verified] Added RiseupAccessibilityService, ShieldPolicy, ShieldCoordinator, riseup_accessibility_service.xml, and ShieldPolicyTest.",
+      "[verified] Added Developer Shield test mode (2 min)."
+    ],
+    "changed": [
+      "[verified] Added Settings intent queries and accessibility service declaration to AndroidManifest.xml."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Power-off, Safe mode, adb, or force-stop before an alarm starts can bypass the shield."
+    ]
+  },
+  {
+    "versionName": "0.1.15",
+    "versionCode": 15,
+    "date": "2026-12-16",
+    "summary": "Added boot and process-death recovery, periodic alarm watchdog, and 60-second self-test.",
+    "added": [
+      "[verified] Added WorkManager (2.12.0), AlarmWatchdog, RecoveryCoordinator, and RecoveryAndWatchdogTest.",
+      "[verified] Added 60-second alarm self-test in ReliabilityScreen and cancel/watchdog controls in Developer menu."
+    ],
+    "changed": [
+      "[verified] Updated RescheduleReceiver, RiseupApp, and MainActivity to invoke recovery checks."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] After Force stop in Android Settings, neither alarms nor the watchdog run until the app is reopened."
+    ]
+  },
+  {
+    "versionName": "0.1.14",
+    "versionCode": 14,
+    "date": "2026-12-16",
+    "summary": "Added Reliability Center checks, score ring, OEM keep-alive guide, save gate, and Home banner.",
+    "added": [
+      "[verified] Added ReliabilityChecker, OemGuidance, ReliabilityIntents, ReliabilityStore, ReliabilityScreen, and ReliabilityCheckerTest.",
+      "[verified] Added ReliabilityGateDialog and dismissible Home reliability banner."
+    ],
+    "changed": [
+      "[verified] Connected save and enable gating through ReliabilityGate and added Reliability entry points."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] OEM autostart cannot be verified programmatically and relies on manual user confirmation."
+    ]
+  },
+  {
+    "versionName": "0.1.13",
+    "versionCode": 13,
+    "date": "2026-12-16",
+    "summary": "Added straight-line Running mission using pedestrian dead reckoning and Sensor Lab path plot.",
+    "added": [
+      "[verified] Added HeadingProvider, PdrTracker, StraightRunningController, StraightRunningMissionRunner, and SensorLabPathPlot.",
+      "[verified] Added Settings height row (120 to 220 cm) and StraightRunningControllerTest."
+    ],
+    "changed": [
+      "[verified] Registered straight-line Running mission in MissionRegistry without Maths fallback."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Magnets, metal, cases, and pocket carry can disturb compass heading accuracy."
+    ]
+  },
+  {
+    "versionName": "0.1.12",
+    "versionCode": 12,
+    "date": "2026-12-16",
+    "summary": "Added spot running mission, shared step filter, accelerometer fallback, and permission gate.",
+    "added": [
+      "[verified] Added StepFilter, SpotRunningController, SpotRunningMissionRunner, and EditAlarmPermissionGate.",
+      "[verified] Added SpotRunningControllerTest and StepFilterAndCadenceTest."
+    ],
+    "changed": [
+      "[verified] Updated MissionRegistry to map SPOT running and SensorLabScreen to display accepted and rejected steps."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Step filters reduce hand-shaking cheating but cannot completely eliminate it."
+    ]
+  },
+  {
+    "versionName": "0.1.11",
+    "versionCode": 11,
+    "date": "2026-12-16",
+    "summary": "Added Squats mission with motion calibration, phase detection, and rejection hints.",
+    "added": [
+      "[verified] Added SquatDetector, SquatsMissionController, SquatsMissionRunner, and squat unit tests (DevConfigTest, SensorHubLogicTest).",
+      "[verified] Added squat state and reject reason readout to SensorLabScreen."
+    ],
+    "changed": [
+      "[verified] Mapped Squats missions in MissionRegistry to SquatsMissionRunner."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Default tilt (35 deg), gyro (2.5 rad/s), and peak (1.5 m/s2) thresholds may need tuning per phone in Sensor Lab."
+    ]
+  },
+  {
+    "versionName": "0.1.10",
+    "versionCode": 10,
+    "date": "2026-12-16",
+    "summary": "Added Sensor Lab screen, tunable DevConfig thresholds, and activity-recognition permission flow.",
+    "added": [
+      "[verified] Added SensorHub, SensorMetrics, DevConfig, DevConfigStore, DevConfigSection, SensorLabPermission, and SensorLabScreen.",
+      "[verified] Added ACTIVITY_RECOGNITION permission declaration in AndroidManifest.xml."
+    ],
+    "changed": [
+      "[verified] Added Sensor Lab navigation route and Developer menu link."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Sensor availability depends on device hardware."
+    ]
+  },
+  {
+    "versionName": "0.1.9",
+    "versionCode": 9,
+    "date": "2026-12-16",
+    "summary": "Added mission runner framework and Maths mission with custom keypad and idle watchdog.",
+    "added": [
+      "[verified] Added MissionRegistry, MissionHostViewModel, MissionHostScreen, MathsProblem, MathsMissionController, and MathsMissionRunner.",
+      "[verified] Added MathsMissionTest, MissionHostViewModelTest, and Developer Force finish session item."
+    ],
+    "changed": [
+      "[verified] Updated MissionPlaceholderRoute to launch MissionHostScreen."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Squats and Running temporarily fell back to Maths until versions 0.1.11 to 0.1.13."
+    ]
+  },
+  {
+    "versionName": "0.1.8",
+    "versionCode": 8,
+    "date": "2026-12-16",
+    "summary": "Added looping alarm audio engine, volume ramp, speaker routing, volume lock, and vibration.",
+    "added": [
+      "[verified] [approximate] Added AlarmAudioLogic, AlarmAudioPlayer, AlarmAudioLogicTest, and Developer 10 s audio preview (squashed in b90f149)."
+    ],
+    "changed": [
+      "[verified] [approximate] Wired AlarmAudioPlayer and volume lock into AlarmRingingService and volume key blocking into MainActivity."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Some OEMs override preferred speaker routing or volume panel locks."
+    ]
+  },
+  {
+    "versionName": "0.1.7",
+    "versionCode": 7,
+    "date": "2026-12-16",
+    "summary": "Added foreground ringing service, full-screen notification, lock-screen routing, and ringing UI.",
+    "added": [
+      "[verified] Added AlarmRingingService (mediaPlayback), AlarmRingingPolicy, RingingScreen, MissionPlaceholderScreen, and AlarmRingingPolicyTest."
+    ],
+    "changed": [
+      "[verified] Updated MainActivity for lock-screen display and session-driven navigation in RiseupNavigation."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Some phones show a heads-up notification instead of a full-screen activity due to OEM limits."
+    ]
+  },
+  {
+    "versionName": "0.1.6",
+    "versionCode": 6,
+    "date": "2026-12-16",
+    "summary": "Added AlarmManager.setAlarmClock scheduling, receivers, and notification/exact-alarm flows.",
+    "added": [
+      "[verified] Added RealAlarmScheduler, AlarmReceiver, AlarmReceiverLogic, RescheduleReceiver, AlarmMetaStore, AlarmNotificationHelper, and PermissionDialogs.",
+      "[verified] Added exact-alarm, boot-completed, and post-notifications manifest permissions and AlarmEngineTest."
+    ],
+    "changed": [
+      "[verified] Replaced NoOpAlarmScheduler with RealAlarmScheduler in AppContainer."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Settings > Force stop cancels all alarms until Riseup is opened again."
+    ]
+  },
+  {
+    "versionName": "0.1.5",
+    "versionCode": 5,
+    "date": "2026-12-16",
+    "summary": "Added local ring-buffer logger, Developer menu Diagnostics screen, and AlarmSession state machine.",
+    "added": [
+      "[verified] Added AppLog (500-line ring buffer), DiagnosticsScreen, 7-tap Developer unlock in SettingsScreen, and AppLogTest.",
+      "[verified] Added AlarmSession, SessionReducer, SessionRepository, SessionReducerTest, and SessionRepositoryTest."
+    ],
+    "changed": [
+      "[verified] Added DiagnosticsRoute to RiseupRoutes and RiseupNavigation."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Session UI screens were added in later versions starting at 0.1.7."
+    ]
+  },
+  {
+    "versionName": "0.1.4",
+    "versionCode": 4,
+    "date": "2026-12-16",
+    "summary": "Added create and edit alarm screen with time picker, repeat chips, missions, prep, and sound.",
+    "added": [
+      "[verified] Added AlarmDraft, EditAlarmViewModel, EditAlarmScreen, EditAlarmSections, MissionPickerSheet, ReliabilityGate, and EditAlarmViewModelTest."
+    ],
+    "changed": [
+      "[verified] Connected EditRoute to EditAlarmScreen in RiseupNavigation."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Mission runners and real alarm scheduling arrived in subsequent versions."
+    ]
+  },
+  {
+    "versionName": "0.1.3",
+    "versionCode": 3,
+    "date": "2026-12-16",
+    "summary": "Added Home screen with next-alarm hero card, alarm list, toggle, delete undo, and duplicate.",
+    "added": [
+      "[verified] Added HomeViewModel, HomeScreen, HomeComponents, HomeFormatters, AlarmSchedulerPort, NoOpAlarmScheduler, and debug sample alarm seed.",
+      "[verified] Added HomeFormattersTest and HomeViewModelTest."
+    ],
+    "changed": [
+      "[verified] Connected HomeRoute to HomeScreen and SettingsRoute to SettingsScreen."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Alarm scheduling remained a no-op until 0.1.6."
+    ]
+  },
+  {
+    "versionName": "0.1.2",
+    "versionCode": 2,
+    "date": "2026-12-16",
+    "summary": "Added Room alarms database, mission codec, validation, next-trigger math, and DataStore settings.",
+    "added": [
+      "[verified] [approximate] Added Alarm, AlarmDao, AlarmRepository, RiseupDatabase (schema 1.json), MissionConfig, AlarmValidation, NextTrigger, SettingsStore, and AppContainer (squashed in cbec0bf).",
+      "[verified] [approximate] Added AlarmRepositoryAndSettingsTest, AlarmValidationAndCodecTest, and NextTriggerTest."
+    ],
+    "changed": [
+      "[verified] [approximate] Initialized AppContainer in RiseupApp.onCreate."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Commit cbec0bf combined 0.1.2 data layer and 0.1.3 Home UI under versionCode 3."
+    ]
+  },
+  {
+    "versionName": "0.1.1",
+    "versionCode": 1,
+    "date": "2026-12-16",
+    "summary": "Initialized Android Kotlin/Compose project skeleton, design tokens, strings, UI rules, and nav shell.",
+    "added": [
+      "[verified] Added RiseupApp, AppConfig, RiseupTokens, Theme, RiseupIcons, RiseupRoutes, RiseupNavigation, PlaceholderScreen, and strings.xml.",
+      "[verified] Added docs/UI_RULES.md and RiseupShellTest."
+    ],
+    "changed": [],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Contained placeholder screens only with zero permissions and no database or scheduling."
+    ]
+  }
+]

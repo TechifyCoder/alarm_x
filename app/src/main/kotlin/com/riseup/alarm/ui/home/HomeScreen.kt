@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -72,6 +73,7 @@ import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 private const val UNDO_SNACKBAR_DURATION_MS = 5_000L
@@ -185,6 +187,7 @@ fun HomeScreen(
 
     HomeScreenContent(
         uiState = uiState,
+        heroTimerStateFlow = viewModel.heroTimerState,
         snackbarHostState = snackbarHostState,
         bannerLabel = bannerLabel,
         onBannerClick = onOpenReliability,
@@ -212,6 +215,7 @@ fun HomeScreen(
 @Composable
 internal fun HomeScreenContent(
     uiState: HomeUiState,
+    heroTimerStateFlow: StateFlow<HeroTimerState>? = null,
     snackbarHostState: SnackbarHostState,
     onAddAlarm: () -> Unit,
     onEditAlarm: (Long) -> Unit,
@@ -272,7 +276,8 @@ internal fun HomeScreenContent(
                     onClick = onAddAlarm,
                     containerColor = colors.accent,
                     contentColor = colors.onAccent,
-                    shape = MaterialTheme.shapes.medium,
+                    shape = CircleShape,
+                    modifier = Modifier.defaultMinSize(minHeight = 56.dp),
                     icon = { PlusOutlineIcon(tint = colors.onAccent) },
                     text = {
                         Text(
@@ -373,25 +378,32 @@ internal fun HomeScreenContent(
                         }
                     }
                     item(key = "home_hero", contentType = "hero") {
-                        HeroNextAlarmCard(
-                            nextTriggerMillis = uiState.nextTriggerMillis,
-                            nextAlarm = uiState.nextAlarm,
-                            nowMillis = uiState.nowMillis,
-                            is24Hour = is24Hour,
-                        )
+                        if (heroTimerStateFlow != null) {
+                            HeroNextAlarmCardHost(
+                                heroTimerStateFlow = heroTimerStateFlow,
+                                is24Hour = is24Hour,
+                            )
+                        } else {
+                            HeroNextAlarmCard(
+                                nextTriggerMillis = uiState.nextTriggerMillis,
+                                nextAlarm = uiState.nextAlarm,
+                                nowMillis = uiState.nowMillis,
+                                is24Hour = is24Hour,
+                            )
+                        }
                     }
                     items(
-                        items = uiState.alarms,
-                        key = { alarm -> alarm.id },
+                        items = uiState.alarmRows,
+                        key = { row -> row.id },
                         contentType = { "alarm_card" },
-                    ) { alarm ->
+                    ) { row ->
                         SwipeableAlarmItem(
-                            alarm = alarm,
+                            alarmRow = row,
                             is24Hour = is24Hour,
-                            onEdit = { onEditAlarm(alarm.id) },
-                            onToggle = { enabled -> onToggleAlarm(alarm.id, enabled) },
-                            onDelete = { onDeleteAlarm(alarm) },
-                            onDuplicate = { onDuplicateAlarm(alarm) },
+                            onEdit = { onEditAlarm(row.id) },
+                            onToggle = { enabled -> onToggleAlarm(row.id, enabled) },
+                            onDelete = { onDeleteAlarm(row.rawAlarm) },
+                            onDuplicate = { onDuplicateAlarm(row.rawAlarm) },
                         )
                     }
                 }
@@ -402,7 +414,7 @@ internal fun HomeScreenContent(
 
 @Composable
 private fun SwipeableAlarmItem(
-    alarm: Alarm,
+    alarmRow: AlarmCardUiModel,
     is24Hour: Boolean,
     onEdit: () -> Unit,
     onToggle: (Boolean) -> Unit,
@@ -447,7 +459,7 @@ private fun SwipeableAlarmItem(
         },
         content = {
             AlarmCard(
-                alarm = alarm,
+                alarm = alarmRow,
                 is24Hour = is24Hour,
                 onClick = onEdit,
                 onToggle = onToggle,

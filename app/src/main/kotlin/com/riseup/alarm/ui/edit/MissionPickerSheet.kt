@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -336,8 +337,8 @@ private fun SheetActions(
         }
         Button(
             onClick = onConfirm,
-            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.defaultMinSize(minHeight = 56.dp),
+            shape = CircleShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = colors.accent,
                 contentColor = colors.onAccent,
