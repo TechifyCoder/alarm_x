@@ -28,6 +28,7 @@ data class UserSettings(
     val reduceMotion: Boolean = false,
     val timelapseIntervalSec: Int = SettingsStore.DEFAULT_TIMELAPSE_INTERVAL_SEC,
     val timelapseFrameSize: Int = SettingsStore.DEFAULT_TIMELAPSE_FRAME_SIZE,
+    val keepOriginalFrames: Boolean = false,
 )
 
 class SettingsStore(
@@ -51,6 +52,7 @@ class SettingsStore(
             timelapseFrameSize = normalizeTimelapseFrameSize(
                 prefs[KEY_TIMELAPSE_FRAME_SIZE] ?: DEFAULT_TIMELAPSE_FRAME_SIZE,
             ),
+            keepOriginalFrames = prefs[KEY_KEEP_ORIGINAL_FRAMES] ?: false,
         )
     }
 
@@ -106,6 +108,12 @@ class SettingsStore(
         }
     }
 
+    suspend fun setKeepOriginalFrames(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_KEEP_ORIGINAL_FRAMES] = enabled
+        }
+    }
+
     suspend fun syncEmergencyMonth(currentMonthKey: String): UserSettings {
         var latest = UserSettings()
         dataStore.edit { prefs ->
@@ -136,6 +144,7 @@ class SettingsStore(
                 timelapseFrameSize = normalizeTimelapseFrameSize(
                     prefs[KEY_TIMELAPSE_FRAME_SIZE] ?: DEFAULT_TIMELAPSE_FRAME_SIZE,
                 ),
+                keepOriginalFrames = prefs[KEY_KEEP_ORIGINAL_FRAMES] ?: false,
             )
         }
         return latest
@@ -194,5 +203,6 @@ class SettingsStore(
         private val KEY_REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
         private val KEY_TIMELAPSE_INTERVAL_SEC = intPreferencesKey("timelapse_interval_sec")
         private val KEY_TIMELAPSE_FRAME_SIZE = intPreferencesKey("timelapse_frame_size")
+        private val KEY_KEEP_ORIGINAL_FRAMES = booleanPreferencesKey("keep_original_frames")
     }
 }

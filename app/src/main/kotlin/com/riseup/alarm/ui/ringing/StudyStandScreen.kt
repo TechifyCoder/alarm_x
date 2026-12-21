@@ -47,11 +47,15 @@ import com.riseup.alarm.session.MonitorMode
 import com.riseup.alarm.session.SessionEvent
 import com.riseup.alarm.session.SessionState
 import com.riseup.alarm.timelapse.TIMELAPSE_TEST_DURATION_SEC
+import com.riseup.alarm.timelapse.TimelapseEncodeService
 import com.riseup.alarm.timelapse.TimelapsePauseReason
 import com.riseup.alarm.timelapse.TimelapseRuntime
 import com.riseup.alarm.timelapse.TimelapseService
+import com.riseup.alarm.timelapse.scanFrameFiles
+import com.riseup.alarm.timelapse.scanUnfinishedTimelapses
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
+import java.io.File
 import java.time.ZoneId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -171,13 +175,22 @@ fun StudyStandScreen(
         )
         OutlinedButton(
             onClick = {
+                val sid = snap.sessionId.ifBlank {
+                    scanUnfinishedTimelapses(context.filesDir).firstOrNull()?.sessionId.orEmpty()
+                }
+                val hasFrames = snap.isTestMode || snap.frameCount > 0 ||
+                    (sid.isNotBlank() && scanFrameFiles(File(context.filesDir, "timelapse/$sid")).isNotEmpty())
                 TimelapseService.stopCapture(context)
                 TimelapseRuntime.stopSession()
                 scope.launch {
                     if (session.state == SessionState.MONITORING) {
                         AppContainer.sessionRepository.apply(SessionEvent.SetMonitorMode(MonitorMode.SCREEN))
                     }
-                    onStopComplete()
+                    if (hasFrames && sid.isNotBlank()) {
+                        TimelapseEncodeService.start(context, sid)
+                    } else {
+                        onStopComplete()
+                    }
                 }
             },
             modifier = Modifier

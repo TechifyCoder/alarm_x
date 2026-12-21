@@ -49,6 +49,7 @@ import com.riseup.alarm.session.EndReason
 import com.riseup.alarm.session.SessionEvent
 import com.riseup.alarm.session.SessionState
 import com.riseup.alarm.shield.AccessibilityInspector
+import com.riseup.alarm.timelapse.TimelapseEncodeRuntime
 import com.riseup.alarm.timelapse.TimelapseRuntime
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
@@ -74,6 +75,7 @@ fun MonitorStatusScreen(
         initialValue = MonitorPrefs(),
     )
     val timelapseSnap by TimelapseRuntime.snapshot.collectAsStateWithLifecycle()
+    val encodeSnap by TimelapseEncodeRuntime.snapshot.collectAsStateWithLifecycle()
 
     var shieldEnabled by remember { mutableStateOf(AccessibilityInspector.isShieldEnabled(context)) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -103,6 +105,27 @@ fun MonitorStatusScreen(
     }
 
     val showComplete = session.state == SessionState.COMPLETED && session.endReason == EndReason.DONE
+
+    if (showComplete) {
+        SessionCompleteSummaryContent(
+            timelapseUri = session.timelapseUri.ifBlank { encodeSnap.encodedUri },
+            savedFilePath = encodeSnap.savedFilePath,
+            busy = busy,
+            onDone = {
+                if (!busy) {
+                    busy = true
+                    TimelapseEncodeRuntime.reset()
+                    scope.launch {
+                        AppContainer.sessionRepository.apply(SessionEvent.Clear)
+                        busy = false
+                        onNavigateHome()
+                    }
+                }
+            },
+            modifier = modifier,
+        )
+        return
+    }
 
     Column(
         modifier = modifier

@@ -13,7 +13,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
-import com.riseup.alarm.session.SessionEvent
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
 import kotlinx.coroutines.launch
 
@@ -24,7 +23,7 @@ internal fun DebugMonitorFinishAction() {
     OutlinedButton(
         onClick = {
             scope.launch {
-                AppContainer.sessionRepository.apply(SessionEvent.MonitorDone)
+                AppContainer.monitorCoordinator.handleBootMonitorComplete()
             }
         },
         modifier = Modifier

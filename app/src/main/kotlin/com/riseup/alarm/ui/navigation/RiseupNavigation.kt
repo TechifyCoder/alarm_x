@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,7 +41,10 @@ import com.riseup.alarm.engine.WakeWaitAndCheckNotifier
 import com.riseup.alarm.missions.MissionHostScreen
 import com.riseup.alarm.session.EndReason
 import com.riseup.alarm.session.MonitorMode
+import com.riseup.alarm.session.SessionEvent
 import com.riseup.alarm.session.SessionState
+import com.riseup.alarm.timelapse.TimelapseEncodeRuntime
+import com.riseup.alarm.timelapse.TimelapseEncodeStatus
 import com.riseup.alarm.timelapse.TimelapseRuntime
 import com.riseup.alarm.ui.edit.EditAlarmScreen
 import com.riseup.alarm.ui.home.ExactAlarmDeniedDialog
@@ -54,6 +58,7 @@ import com.riseup.alarm.ui.ringing.PrepScreen
 import com.riseup.alarm.ui.ringing.RingingScreen
 import com.riseup.alarm.ui.ringing.SnoozedScreen
 import com.riseup.alarm.ui.ringing.StudyStandScreen
+import com.riseup.alarm.ui.ringing.TimelapseEncodeScreen
 import com.riseup.alarm.ui.ringing.TimelapseSetupScreen
 import com.riseup.alarm.ui.ringing.WakeCheckPromptScreen
 import com.riseup.alarm.ui.ringing.WakeWaitScreen
@@ -67,12 +72,14 @@ import com.riseup.alarm.ui.settings.ShieldGuideScreen
 import com.riseup.alarm.ui.setup.SetupWizardScreen
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
+import kotlinx.coroutines.launch
 
 @Composable
 fun RiseupNavigation(
     startRoute: NavKey = HomeRoute,
 ) {
     val colors = RiseupThemeTokens.colors
+    val scope = rememberCoroutineScope()
     val backStack = rememberNavBackStack(startRoute)
     val currentRoute = backStack.lastOrNull()
     val showBottomBar = currentRoute == HomeRoute || currentRoute == SettingsRoute
@@ -80,6 +87,7 @@ fun RiseupNavigation(
     val session by AppContainer.sessionRepository.session.collectAsStateWithLifecycle()
     val activeWakeupCheck by AppContainer.wakeupCheckCoordinator.activeCheck.collectAsStateWithLifecycle()
     val timelapseSnap by TimelapseRuntime.snapshot.collectAsStateWithLifecycle()
+    val encodeSnap by TimelapseEncodeRuntime.snapshot.collectAsStateWithLifecycle()
     val addAlarmWithPermission = rememberAddAlarmWithNotificationFlow(
         onProceed = { backStack.add(EditRoute(alarmId = null)) },
     )
@@ -162,10 +170,17 @@ fun RiseupNavigation(
             SessionState.INTERRUPTED,
             -> {
                 val last = backStack.lastOrNull()
-                val keepCompleteScreen = (last == MissionsDoneRoute || last == MonitorPlaceholderRoute) &&
+                val keepCompleteScreen = (
+                    last == MissionsDoneRoute ||
+                        last == MonitorPlaceholderRoute ||
+                        last == TimelapseEncodeRoute
+                    ) &&
                     session.state == SessionState.COMPLETED &&
                     session.endReason == EndReason.DONE
-                if (!keepCompleteScreen && (
+                if (encodeSnap.status != TimelapseEncodeStatus.IDLE && last == StudyStandRoute) {
+                    backStack.clear()
+                    backStack.add(TimelapseEncodeRoute)
+                } else if (!keepCompleteScreen && (
                         last == RingingRoute ||
                             last == SnoozedRoute ||
                             last == WakeWaitRoute ||
@@ -174,6 +189,9 @@ fun RiseupNavigation(
                             last == MissionsDoneRoute ||
                             last == PrepRoute ||
                             last == MonitorPlaceholderRoute ||
+                            last == StudyStandRoute ||
+                            last == TimelapseSetupRoute ||
+                            last == TimelapseEncodeRoute ||
                             last == WakeupCheckRoute
                         )
                 ) {
@@ -181,6 +199,14 @@ fun RiseupNavigation(
                     backStack.add(HomeRoute)
                 }
             }
+        }
+    }
+
+    LaunchedEffect(encodeSnap.status) {
+        if (encodeSnap.status != TimelapseEncodeStatus.IDLE &&
+            backStack.lastOrNull() != TimelapseEncodeRoute
+        ) {
+            backStack.add(TimelapseEncodeRoute)
         }
     }
 
@@ -442,6 +468,28 @@ fun RiseupNavigation(
                                 backStack.clear()
                                 backStack.add(MonitorPlaceholderRoute)
                             } else {
+                                backStack.clear()
+                                backStack.add(HomeRoute)
+                            }
+                        },
+                    )
+                }
+                entry<TimelapseEncodeRoute> {
+                    TimelapseEncodeScreen(
+                        session = session,
+                        onDone = {
+                            TimelapseEncodeRuntime.reset()
+                            if (session.state == SessionState.MONITORING) {
+                                backStack.clear()
+                                backStack.add(MonitorPlaceholderRoute)
+                            } else {
+                                if (session.state == SessionState.COMPLETED ||
+                                    session.state == SessionState.INTERRUPTED
+                                ) {
+                                    scope.launch {
+                                        AppContainer.sessionRepository.apply(SessionEvent.Clear)
+                                    }
+                                }
                                 backStack.clear()
                                 backStack.add(HomeRoute)
                             }

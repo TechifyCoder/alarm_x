@@ -189,6 +189,7 @@ class MonitorCoordinator(
     private val logInfo: (String) -> Unit = { msg -> AppLog.log("I", MONITOR_TAG, msg) },
     private val onMonitorEnteredHook: suspend (nowMillis: Long, alarmId: Long) -> Unit = { _, _ -> },
     private val onRelapseOrEndHook: suspend () -> Unit = {},
+    private val onMonitorCompletedHook: suspend (AlarmSession) -> Unit = {},
 ) {
     private val mutex = Mutex()
 
@@ -293,15 +294,21 @@ class MonitorCoordinator(
     }
 
     suspend fun onMonitorEndFired(expectedEndsAt: Long? = null): Boolean {
+        var finishedSession: AlarmSession? = null
         val completed = mutex.withLock {
             val session = sessionRepository.refresh()
             if (shouldIgnoreMonitorEvent(session.state)) return@withLock false
             if (expectedEndsAt != null && session.monitorEndsAt > 0L && session.monitorEndsAt != expectedEndsAt) {
                 return@withLock false
             }
-            completeMonitorUnlocked(session)
+            val ok = completeMonitorUnlocked(session)
+            if (ok) finishedSession = session
+            ok
         }
-        if (completed) onRelapseOrEndHook()
+        if (completed) {
+            onRelapseOrEndHook()
+            finishedSession?.let { onMonitorCompletedHook(it) }
+        }
         return completed
     }
 
@@ -327,6 +334,9 @@ class MonitorCoordinator(
                 monitorStateStore.clearActiveMonitorState()
                 logInfo(LOG_MONITOR_DONE)
                 endedMonitor = sessionRepository.apply(SessionEvent.Finish) is SessionReduction.Ok
+                if (endedMonitor) {
+                    onMonitorCompletedHook(session)
+                }
                 return@withLock endedMonitor
             }
             val started = sessionRepository.apply(SessionEvent.StartMonitor(preservedEndsAt))
@@ -362,12 +372,18 @@ class MonitorCoordinator(
     }
 
     suspend fun handleBootMonitorComplete(): Boolean {
+        var finishedSession: AlarmSession? = null
         val completed = mutex.withLock {
             val session = sessionRepository.refresh()
             if (session.state != SessionState.MONITORING) return@withLock false
-            completeMonitorUnlocked(session)
+            val ok = completeMonitorUnlocked(session)
+            if (ok) finishedSession = session
+            ok
         }
-        if (completed) onRelapseOrEndHook()
+        if (completed) {
+            onRelapseOrEndHook()
+            finishedSession?.let { onMonitorCompletedHook(it) }
+        }
         return completed
     }
 

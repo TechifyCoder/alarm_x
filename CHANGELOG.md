@@ -2,6 +2,25 @@
 
 All notable changes to Riseup are documented here and kept in sync with `app/src/main/assets/version_history.json`. See [docs/RELEASE_NOTES_RULE.md](docs/RELEASE_NOTES_RULE.md).
 
+## [0.2.11] - 2026-12-21
+### Added
+- [verified] Added AlarmSession.timelapseUri, SessionEvent.SetTimelapseUri, and SettingsStore.keepOriginalFrames (default false).
+- [verified] Added TimelapseEncodeLogic and TimelapseEncodeService (foreground specialUse, channel timelapse_encode, H.264 MediaCodec Surface encoder at 30 fps, MediaMetadataRetriever verification, MediaStore API 29+ / ExternalFiles+FileProvider API 26-28).
+- [verified] Added TimelapseEncodeScreen (Making your timelapse progress + Cancel + retry) and shared SessionCompleteSummaryContent with thumbnail, Play, Share, and Done.
+- [verified] Added HomeScreen unfinished timelapse recovery card (Finish it and Delete confirm dialog) plus orphaned IS_PENDING gallery cleanup on startup.
+- [verified] Added TimelapseEncodeTest covering 90-frame duration, 1800-frame single-bitmap memory bound, 0 frames, corrupt JPEG skip, odd dimensions, storage full, cancel, restart, API 28 path, and Play/Share intents.
+
+### Changed
+- [verified] Fixed TimelapseService.onDestroy to keep meta.json finished=false until TimelapseEncodeService completes and wired test-end auto-encode.
+- [verified] Hooked MonitorCoordinator.onMonitorCompletedHook and DebugMonitorFinishAction to stop capture and encode automatically when finishing in STAND mode.
+- [verified] Added FileProvider paths, timelapse_encode queries, and TimelapseEncodeRoute in navigation and MainActivity.
+
+### Fixed
+
+### Known limits
+- [verified] Encoding time depends on device hardware; 1,800 frames can take several minutes and some galleries index new videos with a short delay.
+- [partial] Live hardware MediaCodec/MediaMuxer encoding, MediaMetadataRetriever thumbnailing, and gallery playback require a connected Android phone.
+
 ## [0.2.10] - 2026-12-21
 ### Added
 - [verified] Added CameraX 1.7.0 (camera-core, camera-camera2, camera-lifecycle, camera-view) and lifecycle-service 2.10.0 dependencies plus CAMERA and FOREGROUND_SERVICE_CAMERA permissions.

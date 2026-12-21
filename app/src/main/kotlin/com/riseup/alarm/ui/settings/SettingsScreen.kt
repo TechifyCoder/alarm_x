@@ -650,6 +650,39 @@ fun SettingsScreen(
                         }
                     }
                 }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_keep_original_frames_label),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.textPrimary,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = RiseupSpacing.Space12),
+                    )
+                    Switch(
+                        checked = userSettings.keepOriginalFrames,
+                        onCheckedChange = { enabled ->
+                            heightScope.launch {
+                                AppContainer.settingsStore.setKeepOriginalFrames(enabled)
+                            }
+                        },
+                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = colors.onAccent,
+                            checkedTrackColor = colors.accent,
+                            checkedBorderColor = colors.accent,
+                            uncheckedThumbColor = colors.textMuted,
+                            uncheckedTrackColor = colors.surfaceHigh,
+                            uncheckedBorderColor = colors.outline,
+                        ),
+                    )
+                }
             }
         }
         Surface(

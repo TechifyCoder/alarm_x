@@ -19,9 +19,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -65,6 +68,13 @@ import com.riseup.alarm.reliability.ReliabilityPrefs
 import com.riseup.alarm.reliability.ReliabilitySnapshot
 import com.riseup.alarm.reliability.formatLocalDateYyyyMmDd
 import com.riseup.alarm.reliability.shouldShowReliabilityBanner
+import com.riseup.alarm.session.SessionState
+import com.riseup.alarm.timelapse.TimelapseEncodeRuntime
+import com.riseup.alarm.timelapse.TimelapseEncodeService
+import com.riseup.alarm.timelapse.TimelapseEncodeStatus
+import com.riseup.alarm.timelapse.UnfinishedTimelapseInfo
+import com.riseup.alarm.timelapse.deleteUnfinishedTimelapse
+import com.riseup.alarm.timelapse.scanUnfinishedTimelapses
 import com.riseup.alarm.ui.icons.PlusOutlineIcon
 import com.riseup.alarm.ui.icons.TrashOutlineIcon
 import com.riseup.alarm.ui.settings.ReliabilityGateDialog
@@ -73,10 +83,12 @@ import com.riseup.alarm.ui.setup.countRemainingSetupSteps
 import com.riseup.alarm.ui.setup.readSetupWizardSignals
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val UNDO_SNACKBAR_DURATION_MS = 5_000L
 
@@ -99,7 +111,10 @@ fun HomeScreen(
         initialValue = ReliabilityPrefs(),
     )
     val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val session by AppContainer.sessionRepository.session.collectAsStateWithLifecycle()
+    val encodeSnap by TimelapseEncodeRuntime.snapshot.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val deletedMessage = stringResource(R.string.alarm_deleted)
     val lockedMessage = stringResource(R.string.alarm_locked_snackbar)
@@ -110,11 +125,15 @@ fun HomeScreen(
     var reliabilitySnapshot by remember { mutableStateOf<ReliabilitySnapshot?>(null) }
     var remainingSetupSteps by remember { mutableIntStateOf(0) }
     var pendingEnableAlarmId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var unfinishedTimelapse by remember { mutableStateOf<UnfinishedTimelapseInfo?>(null) }
+    var confirmDeleteTimelapseId by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(
         reliabilityNonce,
         reliabilityPrefs.autostartConfirmed,
         reliabilityPrefs.dndConfirmed,
+        session.state,
+        encodeSnap.status,
     ) {
         reliabilitySnapshot = AppContainer.reliabilityChecker.check()
         val setupSignals = readSetupWizardSignals(
@@ -123,6 +142,16 @@ fun HomeScreen(
             alarmRepository = AppContainer.alarmRepository,
         )
         remainingSetupSteps = countRemainingSetupSteps(buildSetupSteps(setupSignals))
+        val isActiveSession = session.state != SessionState.IDLE &&
+            session.state != SessionState.COMPLETED &&
+            session.state != SessionState.INTERRUPTED
+        unfinishedTimelapse = if (!isActiveSession && encodeSnap.status != TimelapseEncodeStatus.ENCODING) {
+            withContext(Dispatchers.IO) {
+                scanUnfinishedTimelapses(context.filesDir).firstOrNull()
+            }
+        } else {
+            null
+        }
     }
 
     DisposableEffect(lifecycleOwner, viewModel) {
@@ -212,6 +241,13 @@ fun HomeScreen(
         heroTimerStateFlow = viewModel.heroTimerState,
         snackbarHostState = snackbarHostState,
         bannerRemainingCount = bannerRemainingCount,
+        unfinishedTimelapse = unfinishedTimelapse,
+        onFinishUnfinishedTimelapse = { info ->
+            TimelapseEncodeService.start(context, info.sessionId)
+        },
+        onDeleteUnfinishedTimelapse = { info ->
+            confirmDeleteTimelapseId = info.sessionId
+        },
         lockSnapNonce = lockSnapNonce,
         onBannerClick = { onOpenSetupWizard(false) },
         onDismissBanner = {
@@ -233,6 +269,59 @@ fun HomeScreen(
         onRetry = viewModel::retry,
         modifier = modifier,
     )
+
+    if (confirmDeleteTimelapseId != null) {
+        val colors = RiseupThemeTokens.colors
+        val targetId = confirmDeleteTimelapseId!!
+        AlertDialog(
+            onDismissRequest = { confirmDeleteTimelapseId = null },
+            containerColor = colors.surfaceHigh,
+            shape = MaterialTheme.shapes.medium,
+            title = {
+                Text(
+                    text = stringResource(R.string.timelapse_recovery_delete_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.textPrimary,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmDeleteTimelapseId = null
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                deleteUnfinishedTimelapse(context.filesDir, targetId)
+                            }
+                            unfinishedTimelapse = null
+                        }
+                    },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.danger,
+                        contentColor = colors.onAccent,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_delete),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmDeleteTimelapseId = null },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_cancel),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.textPrimary,
+                    )
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -248,6 +337,9 @@ internal fun HomeScreenContent(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     bannerRemainingCount: Int? = null,
+    unfinishedTimelapse: UnfinishedTimelapseInfo? = null,
+    onFinishUnfinishedTimelapse: (UnfinishedTimelapseInfo) -> Unit = {},
+    onDeleteUnfinishedTimelapse: (UnfinishedTimelapseInfo) -> Unit = {},
     lockSnapNonce: Int = 0,
     onBannerClick: () -> Unit = {},
     onDismissBanner: () -> Unit = {},
@@ -352,6 +444,13 @@ internal fun HomeScreenContent(
                             onDismiss = onDismissBanner,
                         )
                     }
+                    if (unfinishedTimelapse != null) {
+                        HomeTimelapseRecoveryCard(
+                            info = unfinishedTimelapse,
+                            onFinishIt = { onFinishUnfinishedTimelapse(unfinishedTimelapse) },
+                            onDelete = { onDeleteUnfinishedTimelapse(unfinishedTimelapse) },
+                        )
+                    }
                     EmptyAlarmsCard(onAddAlarm = onAddAlarm)
                 }
             }
@@ -398,6 +497,15 @@ internal fun HomeScreenContent(
                                 remainingCount = bannerRemainingCount,
                                 onTap = onBannerClick,
                                 onDismiss = onDismissBanner,
+                            )
+                        }
+                    }
+                    if (unfinishedTimelapse != null) {
+                        item(key = "home_timelapse_recovery", contentType = "timelapse_recovery") {
+                            HomeTimelapseRecoveryCard(
+                                info = unfinishedTimelapse,
+                                onFinishIt = { onFinishUnfinishedTimelapse(unfinishedTimelapse) },
+                                onDelete = { onDeleteUnfinishedTimelapse(unfinishedTimelapse) },
                             )
                         }
                     }
@@ -501,6 +609,74 @@ private fun SwipeableAlarmItem(
             )
         },
     )
+}
+
+@Composable
+private fun HomeTimelapseRecoveryCard(
+    info: UnfinishedTimelapseInfo,
+    onFinishIt: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = RiseupThemeTokens.colors
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = colors.surfaceHigh,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(width = 1.dp, color = colors.accent),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(RiseupSpacing.Space16),
+            verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space12),
+        ) {
+            Text(
+                text = stringResource(R.string.timelapse_recovery_title),
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.textPrimary,
+            )
+            Text(
+                text = stringResource(R.string.timelapse_recovery_frames, info.frameCount),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.textMuted,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
+            ) {
+                Button(
+                    onClick = onFinishIt,
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accent,
+                        contentColor = colors.onAccent,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.timelapse_recovery_finish),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+                OutlinedButton(
+                    onClick = onDelete,
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp),
+                    shape = CircleShape,
+                    border = BorderStroke(width = 1.dp, color = colors.outline),
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_delete),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.textPrimary,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

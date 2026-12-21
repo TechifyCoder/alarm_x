@@ -52,7 +52,10 @@ import com.riseup.alarm.shield.ShieldCoordinator
 import com.riseup.alarm.session.MonitorMode
 import com.riseup.alarm.session.SessionEvent
 import com.riseup.alarm.timelapse.LOG_CAMERA_UNAVAILABLE
+import com.riseup.alarm.timelapse.TimelapseEncodeService
 import com.riseup.alarm.timelapse.TimelapseRuntime
+import com.riseup.alarm.timelapse.TimelapseService
+import com.riseup.alarm.timelapse.scanUnfinishedTimelapses
 import com.riseup.alarm.engine.riseupAlarmMetaDataStore
 import com.riseup.alarm.reliability.AndroidReliabilitySignalReader
 import com.riseup.alarm.reliability.ReliabilityChecker
@@ -261,6 +264,18 @@ object AppContainer {
             },
             onRelapseOrEndHook = {
                 wakeupCheckCoordinator.onRelapseOrMonitorEnd()
+            },
+            onMonitorCompletedHook = { completedSession ->
+                if (completedSession.monitorMode == MonitorMode.STAND) {
+                    TimelapseService.stopCapture(appContext)
+                    val sid = TimelapseRuntime.snapshot.value.sessionId.ifBlank {
+                        scanUnfinishedTimelapses(appContext.filesDir).firstOrNull()?.sessionId.orEmpty()
+                    }
+                    TimelapseRuntime.stopSession()
+                    if (sid.isNotBlank()) {
+                        TimelapseEncodeService.start(appContext, sid)
+                    }
+                }
             },
         )
         val androidWakeUpCheckPort = AndroidWakeUpCheckAlarmPort(appContext)

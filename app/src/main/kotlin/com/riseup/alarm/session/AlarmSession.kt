@@ -60,4 +60,5 @@ data class AlarmSession(
     val ringReason: RingReason = RingReason.ALARM,
     val endReason: EndReason = EndReason.NONE,
     val emergencyBeyondLimit: Boolean = false,
+    val timelapseUri: String = "",
 )

@@ -2,6 +2,7 @@ package com.riseup.alarm
 
 import android.app.Application
 import com.riseup.alarm.engine.AlarmWatchdogScheduler
+import com.riseup.alarm.timelapse.TimelapseEncodeService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -15,6 +16,7 @@ class RiseupApp : Application() {
         AlarmWatchdogScheduler.schedulePeriodic(this)
         AlarmWatchdogScheduler.enqueueOneTime(this)
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            TimelapseEncodeService.cleanupOrphanedPendingRows(this@RiseupApp)
             AppContainer.recoveryCoordinator.recoverFromPersistedSession()
         }
     }

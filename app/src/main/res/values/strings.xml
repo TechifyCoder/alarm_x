@@ -537,5 +537,23 @@
     <string name="timelapse_camera_permission_needed">Camera permission is needed for timelapse.</string>
     <string name="settings_timelapse_interval_label">Timelapse interval (s)</string>
     <string name="settings_timelapse_frame_size_label">Frame size</string>
+    <string name="settings_keep_original_frames_label">Keep original frames</string>
     <string name="developer_timelapse_1min_test">Timelapse 1-minute test</string>
+
+    <string name="notification_channel_timelapse_encode">Timelapse video</string>
+    <string name="timelapse_encode_notif_progress">Making your timelapse %1$d%%</string>
+    <string name="timelapse_encode_title">Making your timelapse</string>
+    <string name="timelapse_encode_percent">%1$d%%</string>
+    <string name="timelapse_encode_no_frames">No frames were saved.</string>
+    <string name="timelapse_encode_failed_notif">Timelapse failed. Tap to try again.</string>
+    <string name="timelapse_encode_failed_body">Could not finish your timelapse.</string>
+    <string name="timelapse_recovery_title">You have an unfinished timelapse.</string>
+    <string name="timelapse_recovery_frames">%1$d frames saved</string>
+    <string name="timelapse_recovery_finish">Finish it</string>
+    <string name="timelapse_recovery_delete_title">Delete these frames?</string>
+    <string name="timelapse_summary_play">Play</string>
+    <string name="timelapse_summary_share">Share</string>
+    <string name="timelapse_summary_saved_path">Saved to %1$s</string>
+    <string name="timelapse_summary_no_player">No app available to open video.</string>
+    <string name="action_cancel">Cancel</string>
 </resources>

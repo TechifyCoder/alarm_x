@@ -28,6 +28,9 @@ import com.riseup.alarm.engine.WakeWaitUiActionBus
 import com.riseup.alarm.engine.shouldKeepRinging
 import com.riseup.alarm.session.SessionState
 import com.riseup.alarm.timelapse.EXTRA_OPEN_STUDY_STAND
+import com.riseup.alarm.timelapse.EXTRA_OPEN_TIMELAPSE_ENCODE
+import com.riseup.alarm.timelapse.EXTRA_SESSION_ID
+import com.riseup.alarm.timelapse.TimelapseEncodeRuntime
 import com.riseup.alarm.timelapse.TimelapseRuntime
 import com.riseup.alarm.ui.navigation.RiseupNavigation
 import com.riseup.alarm.ui.theme.RiseupTheme
@@ -53,6 +56,12 @@ class MainActivity : ComponentActivity() {
     }
     if (intent?.getBooleanExtra(EXTRA_OPEN_STUDY_STAND, false) == true) {
       TimelapseRuntime.requestOpenStudyStand()
+    }
+    if (intent?.getBooleanExtra(EXTRA_OPEN_TIMELAPSE_ENCODE, false) == true) {
+      val sid = intent.getStringExtra(EXTRA_SESSION_ID)
+      if (!sid.isNullOrBlank()) {
+        TimelapseEncodeRuntime.begin(sid)
+      }
     }
 
     lifecycleScope.launch {
@@ -101,6 +110,12 @@ class MainActivity : ComponentActivity() {
     }
     if (intent.getBooleanExtra(EXTRA_OPEN_STUDY_STAND, false)) {
       TimelapseRuntime.requestOpenStudyStand()
+    }
+    if (intent.getBooleanExtra(EXTRA_OPEN_TIMELAPSE_ENCODE, false)) {
+      val sid = intent.getStringExtra(EXTRA_SESSION_ID)
+      if (!sid.isNullOrBlank()) {
+        TimelapseEncodeRuntime.begin(sid)
+      }
     }
     refreshSessionState()
   }

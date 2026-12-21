@@ -41,6 +41,7 @@ class TimelapseService : LifecycleService() {
 
     private var cameraProvider: ProcessCameraProvider? = null
     private var analysisExecutor: ExecutorService? = null
+    private var currentSessionId: String = ""
     private var sessionDir: File? = null
     private var startedAtMs: Long = 0L
     private var lastSavedAtMs: Long = 0L
@@ -98,6 +99,7 @@ class TimelapseService : LifecycleService() {
         }
 
         isRunning = true
+        currentSessionId = sessionId
         val dir = File(filesDir, "timelapse/$sessionId").apply { mkdirs() }
         sessionDir = dir
         val existingMeta = decodeTimelapseMeta(runCatching { File(dir, "meta.json").readText() }.getOrNull())
@@ -192,9 +194,15 @@ class TimelapseService : LifecycleService() {
         val now = System.currentTimeMillis()
         if (testEndsAtMs > 0L && now >= testEndsAtMs) {
             stopCleanly = true
-            flushMeta(finished = true)
+            flushMeta(finished = false)
+            val sid = currentSessionId
             TimelapseRuntime.stopSession()
-            lifecycleScope.launch(Dispatchers.Main) { stopSelf() }
+            lifecycleScope.launch(Dispatchers.Main) {
+                stopSelf()
+                if (sid.isNotBlank()) {
+                    TimelapseEncodeService.start(applicationContext, sid)
+                }
+            }
             return
         }
 
@@ -202,7 +210,7 @@ class TimelapseService : LifecycleService() {
         if (shouldStopForLowStorage(freeMb)) {
             stopCleanly = true
             AppLog.log("E", TIMELAPSE_TAG, LOG_STORAGE_LOW)
-            flushMeta(finished = true)
+            flushMeta(finished = false)
             TimelapseRuntime.markLowStorageStopped()
             lifecycleScope.launch(Dispatchers.Main) {
                 AppContainer.sessionRepository.apply(SessionEvent.SetMonitorMode(MonitorMode.SCREEN))
@@ -361,7 +369,8 @@ class TimelapseService : LifecycleService() {
         cameraProvider = null
         analysisExecutor?.shutdown()
         analysisExecutor = null
-        flushMeta(finished = true)
+        // Keep finished = false until TimelapseEncodeService successfully builds the MP4.
+        flushMeta(finished = false)
         runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
         isRunning = false
         super.onDestroy()

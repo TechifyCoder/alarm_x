@@ -26,6 +26,7 @@ sealed interface SessionEvent {
         val mode: MonitorMode = MonitorMode.SCREEN,
     ) : SessionEvent
     data class SetMonitorMode(val mode: MonitorMode) : SessionEvent
+    data class SetTimelapseUri(val uri: String) : SessionEvent
     data class Relapse(val now: Long) : SessionEvent
     data object MonitorDone : SessionEvent
     data object Finish : SessionEvent
@@ -50,6 +51,7 @@ sealed interface SessionEvent {
             is StartPrep -> "StartPrep"
             is StartMonitor -> "StartMonitor"
             is SetMonitorMode -> "SetMonitorMode"
+            is SetTimelapseUri -> "SetTimelapseUri"
             is Relapse -> "Relapse"
             MonitorDone -> "MonitorDone"
             Finish -> "Finish"
@@ -106,6 +108,7 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
                     ringReason = RingReason.ALARM,
                     endReason = EndReason.NONE,
                     emergencyBeyondLimit = false,
+                    timelapseUri = "",
                 ),
             )
             else -> SessionReduction.Rejected(ERROR_SESSION_ACTIVE)
@@ -216,6 +219,13 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
         is SessionEvent.SetMonitorMode ->
             if (state == SessionState.MONITORING) {
                 SessionReduction.Ok(current.copy(monitorMode = event.mode))
+            } else {
+                SessionReduction.Rejected(ERROR_ILLEGAL_TRANSITION)
+            }
+
+        is SessionEvent.SetTimelapseUri ->
+            if (state == SessionState.MONITORING || state == SessionState.COMPLETED) {
+                SessionReduction.Ok(current.copy(timelapseUri = event.uri))
             } else {
                 SessionReduction.Rejected(ERROR_ILLEGAL_TRANSITION)
             }

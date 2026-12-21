@@ -1,5 +1,28 @@
 [
   {
+    "versionName": "0.2.11",
+    "versionCode": 33,
+    "date": "2026-12-21",
+    "summary": "Added H.264 MP4 timelapse encoding, gallery publishing, session summary playback, and unfinished recovery.",
+    "added": [
+      "[verified] Added AlarmSession.timelapseUri, SessionEvent.SetTimelapseUri, and SettingsStore.keepOriginalFrames (default false).",
+      "[verified] Added TimelapseEncodeLogic and TimelapseEncodeService (foreground specialUse, channel timelapse_encode, H.264 MediaCodec Surface encoder at 30 fps, MediaMetadataRetriever verification, MediaStore API 29+ / ExternalFiles+FileProvider API 26-28).",
+      "[verified] Added TimelapseEncodeScreen (Making your timelapse progress + Cancel + retry) and shared SessionCompleteSummaryContent with thumbnail, Play, Share, and Done.",
+      "[verified] Added HomeScreen unfinished timelapse recovery card (Finish it and Delete confirm dialog) plus orphaned IS_PENDING gallery cleanup on startup.",
+      "[verified] Added TimelapseEncodeTest covering 90-frame duration, 1800-frame single-bitmap memory bound, 0 frames, corrupt JPEG skip, odd dimensions, storage full, cancel, restart, API 28 path, and Play/Share intents."
+    ],
+    "changed": [
+      "[verified] Fixed TimelapseService.onDestroy to keep meta.json finished=false until TimelapseEncodeService completes and wired test-end auto-encode.",
+      "[verified] Hooked MonitorCoordinator.onMonitorCompletedHook and DebugMonitorFinishAction to stop capture and encode automatically when finishing in STAND mode.",
+      "[verified] Added FileProvider paths, timelapse_encode queries, and TimelapseEncodeRoute in navigation and MainActivity."
+    ],
+    "fixed": [],
+    "knownLimits": [
+      "[verified] Encoding time depends on device hardware; 1,800 frames can take several minutes and some galleries index new videos with a short delay.",
+      "[partial] Live hardware MediaCodec/MediaMuxer encoding, MediaMetadataRetriever thumbnailing, and gallery playback require a connected Android phone."
+    ]
+  },
+  {
     "versionName": "0.2.10",
     "versionCode": 32,
     "date": "2026-12-21",
