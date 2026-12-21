@@ -203,11 +203,16 @@ class WakeUpCheckFlowCoordinator(
     private val clockMillis: () -> Long = System::currentTimeMillis,
     private val debugForceOneMinuteProvider: () -> Boolean = { WakeWaitDebugOverrides.forceOneMinuteWait },
     private val logInfo: (String) -> Unit = { msg -> AppLog.log("I", WAKE_CHECK_TAG, msg) },
+    private val onPostWakeWaitNotification: (Long) -> Unit = {},
+    private val onCancelWakeWaitNotification: () -> Unit = {},
+    private val onPostWakeCheckNotification: () -> Unit = {},
+    private val onCancelWakeCheckNotification: () -> Unit = {},
 ) {
     private val mutex = Mutex()
 
     fun showWakeCheckPrompt() {
         logInfo(LOG_TODO_PROMPT_31)
+        onPostWakeCheckNotification()
     }
 
     suspend fun applyAfterPrep(currentOverride: AlarmSession? = null): Boolean = mutex.withLock {
@@ -227,6 +232,8 @@ class WakeUpCheckFlowCoordinator(
                 val ok = sessionRepository.apply(SessionEvent.StartWakeWait(decision.endsAtMillis)) is SessionReduction.Ok
                 if (ok) {
                     alarmPort.scheduleWakeWaitEnd(decision.endsAtMillis, current.alarmId)
+                    onCancelWakeCheckNotification()
+                    onPostWakeWaitNotification(decision.endsAtMillis)
                     logInfo("WAKE_WAIT started endsAt=${decision.endsAtMillis}")
                 }
                 ok
@@ -236,6 +243,8 @@ class WakeUpCheckFlowCoordinator(
                 if (ok) {
                     alarmPort.cancelWakeWaitEnd()
                     alarmPort.cancelWakeCheckDeadline()
+                    onCancelWakeWaitNotification()
+                    onCancelWakeCheckNotification()
                     onMonitorStarted(now, decision.monitorEndsAtMillis, current.alarmId)
                 }
                 ok
@@ -243,6 +252,8 @@ class WakeUpCheckFlowCoordinator(
             AfterPrepDecision.Finish -> {
                 alarmPort.cancelWakeWaitEnd()
                 alarmPort.cancelWakeCheckDeadline()
+                onCancelWakeWaitNotification()
+                onCancelWakeCheckNotification()
                 sessionRepository.apply(SessionEvent.Finish) is SessionReduction.Ok
             }
         }
@@ -277,14 +288,79 @@ class WakeUpCheckFlowCoordinator(
         val reduction = sessionRepository.apply(SessionEvent.WakeCheckFailed(now = now))
         if (reduction !is SessionReduction.Ok) return@withLock false
         alarmPort.cancelWakeCheckDeadline()
+        onCancelWakeCheckNotification()
+        onCancelWakeWaitNotification()
         logInfo("WAKE_CHECK failed, re-ringing alarmId=${current.alarmId}")
         startRingingService(current.alarmId)
         true
     }
 
+    suspend fun turnOffFromWakeWait(): Boolean = mutex.withLock {
+        val current = sessionRepository.refresh()
+        if (current.state != SessionState.WAKE_WAIT) return@withLock false
+        alarmPort.cancelWakeWaitEnd()
+        alarmPort.cancelWakeCheckDeadline()
+        onCancelWakeWaitNotification()
+        onCancelWakeCheckNotification()
+        resolveNextAfterCheckUnlocked(current)
+    }
+
+    suspend fun confirmAwake(): Boolean = mutex.withLock {
+        val current = sessionRepository.refresh()
+        if (current.state != SessionState.WAKE_CHECK) return@withLock false
+        val now = clockMillis()
+        // Deadline receiver wins at or after wakeCheckDeadline.
+        if (current.wakeCheckDeadline > 0L && now >= current.wakeCheckDeadline) {
+            return@withLock false
+        }
+        alarmPort.cancelWakeWaitEnd()
+        alarmPort.cancelWakeCheckDeadline()
+        onCancelWakeWaitNotification()
+        onCancelWakeCheckNotification()
+        resolveNextAfterCheckUnlocked(current)
+    }
+
+    private suspend fun resolveNextAfterCheckUnlocked(current: AlarmSession): Boolean {
+        val now = clockMillis()
+        val monitorMinutes = monitorDurationMinutesProvider()
+        val alarm = if (current.alarmId > 0L) alarmRepository.getById(current.alarmId) else null
+        val decision = if (alarm != null) {
+            decideAfterPrep(
+                wakeUpCheckEnabled = false,
+                wakeUpCheckWaitMin = alarm.wakeUpCheckWaitMin,
+                awakeMonitorEnabled = alarm.awakeMonitorEnabled,
+                nowMillis = now,
+                monitorDurationMinutes = monitorMinutes,
+            )
+        } else if (current.alarmId == TEST_ALARM_ID) {
+            decideAfterPrep(
+                wakeUpCheckEnabled = false,
+                wakeUpCheckWaitMin = 5,
+                awakeMonitorEnabled = true,
+                nowMillis = now,
+                monitorDurationMinutes = monitorMinutes,
+            )
+        } else {
+            AfterPrepDecision.Finish
+        }
+        return when (decision) {
+            is AfterPrepDecision.StartMonitor -> {
+                val ok = sessionRepository.apply(SessionEvent.StartMonitor(decision.monitorEndsAtMillis)) is SessionReduction.Ok
+                if (ok) {
+                    onMonitorStarted(now, decision.monitorEndsAtMillis, current.alarmId)
+                }
+                ok
+            }
+            AfterPrepDecision.Finish,
+            is AfterPrepDecision.StartWakeWait,
+            -> sessionRepository.apply(SessionEvent.Finish) is SessionReduction.Ok
+        }
+    }
+
     fun resumeWakeWait(session: AlarmSession) {
         if (session.state != SessionState.WAKE_WAIT || session.wakeWaitEndsAt <= 0L) return
         alarmPort.scheduleWakeWaitEnd(session.wakeWaitEndsAt, session.alarmId)
+        onPostWakeWaitNotification(session.wakeWaitEndsAt)
         logInfo("WAKE_WAIT resumed endsAt=${session.wakeWaitEndsAt}")
     }
 
@@ -300,6 +376,7 @@ class WakeUpCheckFlowCoordinator(
         val reduction = sessionRepository.apply(SessionEvent.WakeWaitEnded(deadline = deadline))
         if (reduction !is SessionReduction.Ok) return false
         alarmPort.cancelWakeWaitEnd()
+        onCancelWakeWaitNotification()
         alarmPort.scheduleWakeCheckDeadline(deadline, alarmId)
         logInfo(LOG_WAKE_CHECK_STARTED)
         showWakeCheckPrompt()

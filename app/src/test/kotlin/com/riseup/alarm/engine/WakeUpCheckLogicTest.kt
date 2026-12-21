@@ -263,8 +263,7 @@ class WakeUpCheckLogicTest {
             advanceUntilIdle()
             assertEquals(hardMaths, vm.uiState.value.missions)
 
-            vm.onComplete()
-            advanceUntilIdle()
+            vm.completeCurrentMission()
             assertEquals(SessionState.WAKE_WAIT, sessionRepo.refresh().state)
         } finally {
             dir.deleteRecursively()

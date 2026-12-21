@@ -2,6 +2,24 @@
 
 All notable changes to Riseup are documented here and kept in sync with `app/src/main/assets/version_history.json`. See [docs/RELEASE_NOTES_RULE.md](docs/RELEASE_NOTES_RULE.md).
 
+## [0.2.9] - 2026-12-21
+### Added
+- [verified] Added WakeUpCheckUiLogic.kt (normalizeWakePhrase, isWakePhraseMatch, formatters, 300 ms tap guard, paste blocker, WakeWaitUiActionBus).
+- [verified] Added WakeUpCheckNotifications.kt with silent wake_wait (IMPORTANCE_LOW, Turn off now action) and wake_check (IMPORTANCE_HIGH, null sound, no vibration, full-screen intent) channels.
+- [verified] Added WakeWaitScreen (countdown, Turn off now phrase sheet with no paste/autocorrect/autofill, Emergency) and WakeCheckPromptScreen (100 s bar, 300 ms tap guard, Back consumed, Time is up., Emergency).
+- [verified] Added WakeUpCheckUiTest covering phrase normalization/edge cases, tap guard, 99.9 s vs 100.0 s race, double tap, turn-off, and mid-check process restore.
+
+### Changed
+- [verified] Extended WakeUpCheckFlowCoordinator with turnOffFromWakeWait, confirmAwake (deadline-wins mutex), and notification callbacks wired in AppContainer.
+- [verified] Updated MainActivity to route and silently wake screen for WAKE_CHECK, stop AlarmRingingService in WAKE_WAIT/WAKE_CHECK, and open Turn off now sheet from notification action.
+- [verified] Added WakeWaitRoute and WakeCheckPromptRoute in RiseupRoutes/RiseupNavigation and cleared wake notifications on state exit.
+
+### Fixed
+
+### Known limits
+- [verified] A very sleepy person can still tap Yes, I am up; Wake Up Check reduces falling back asleep rather than proving alertness.
+- [partial] On-device silent full-screen wake, dumpsys notification channel verification, and 130% font rendering require a connected Android phone.
+
 ## [0.2.8] - 2026-12-21
 ### Added
 - [verified] Added SessionState WAKE_WAIT/WAKE_CHECK, RingReason.WAKE_CHECK, wakeWaitEndsAt/wakeCheckDeadline fields, and StartWakeWait/WakeWaitEnded/WakeCheckFailed events.

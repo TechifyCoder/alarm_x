@@ -36,6 +36,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
+import com.riseup.alarm.engine.WakeUpCheckNotificationHelper
 import com.riseup.alarm.missions.MissionHostScreen
 import com.riseup.alarm.session.EndReason
 import com.riseup.alarm.session.SessionState
@@ -50,6 +51,8 @@ import com.riseup.alarm.ui.ringing.MonitorStatusScreen
 import com.riseup.alarm.ui.ringing.PrepScreen
 import com.riseup.alarm.ui.ringing.RingingScreen
 import com.riseup.alarm.ui.ringing.SnoozedScreen
+import com.riseup.alarm.ui.ringing.WakeCheckPromptScreen
+import com.riseup.alarm.ui.ringing.WakeWaitScreen
 import com.riseup.alarm.ui.ringing.WakeupCheckScreen
 import com.riseup.alarm.ui.screens.OnboardingScreen
 import com.riseup.alarm.ui.settings.DiagnosticsScreen
@@ -76,7 +79,15 @@ fun RiseupNavigation(
         onProceed = { backStack.add(EditRoute(alarmId = null)) },
     )
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+
     LaunchedEffect(session.state) {
+        if (session.state != SessionState.WAKE_WAIT) {
+            WakeUpCheckNotificationHelper.cancelWakeWaitNotification(context)
+        }
+        if (session.state != SessionState.WAKE_CHECK) {
+            WakeUpCheckNotificationHelper.cancelWakeCheckNotification(context)
+        }
         when (session.state) {
             SessionState.RINGING -> {
                 if (backStack.lastOrNull() != RingingRoute) {
@@ -119,8 +130,18 @@ fun RiseupNavigation(
                     backStack.add(MonitorPlaceholderRoute)
                 }
             }
-            SessionState.WAKE_WAIT,
-            SessionState.WAKE_CHECK,
+            SessionState.WAKE_WAIT -> {
+                if (backStack.lastOrNull() != WakeWaitRoute) {
+                    backStack.clear()
+                    backStack.add(WakeWaitRoute)
+                }
+            }
+            SessionState.WAKE_CHECK -> {
+                if (backStack.lastOrNull() != WakeCheckPromptRoute) {
+                    backStack.clear()
+                    backStack.add(WakeCheckPromptRoute)
+                }
+            }
             SessionState.IDLE,
             SessionState.COMPLETED,
             SessionState.INTERRUPTED,
@@ -132,6 +153,8 @@ fun RiseupNavigation(
                 if (!keepCompleteScreen && (
                         last == RingingRoute ||
                             last == SnoozedRoute ||
+                            last == WakeWaitRoute ||
+                            last == WakeCheckPromptRoute ||
                             last == MissionPlaceholderRoute ||
                             last == MissionsDoneRoute ||
                             last == PrepRoute ||
@@ -201,6 +224,7 @@ fun RiseupNavigation(
             onBack = {
                 val last = backStack.lastOrNull()
                 if (last != RingingRoute &&
+                    last != WakeCheckPromptRoute &&
                     last != MissionPlaceholderRoute &&
                     last != MissionsDoneRoute &&
                     last != PrepRoute &&
@@ -349,6 +373,12 @@ fun RiseupNavigation(
                 }
                 entry<WakeupCheckRoute> {
                     WakeupCheckScreen()
+                }
+                entry<WakeWaitRoute> {
+                    WakeWaitScreen(session = session)
+                }
+                entry<WakeCheckPromptRoute> {
+                    WakeCheckPromptScreen(session = session)
                 }
             },
         )

@@ -502,4 +502,19 @@
     <string name="developer_skip_wake_wait_done">Wake wait skipped.</string>
     <string name="developer_skip_wake_wait_none">No wake wait is active.</string>
     <string name="developer_wake_wait_one_min">Wake wait = 1 minute (debug)</string>
+
+    <string name="notification_channel_wake_wait">Wake Up Check</string>
+    <string name="notification_wake_wait_body">Wake Up Check in %1$d min.</string>
+    <string name="notification_channel_wake_check">Wake Up Check prompt</string>
+    <string name="wake_check_notif_title">Are you awake?</string>
+    <string name="wake_check_notif_body">Tap to confirm. You have 100 seconds.</string>
+    <string name="wake_wait_title">Wake Up Check soon</string>
+    <string name="wake_wait_body">You can use your phone. We will ask if you are awake in %1$d min.</string>
+    <string name="wake_wait_turn_off">Turn off now</string>
+    <string name="wake_wait_sheet_prompt">Type this phrase to turn off the check.</string>
+    <string name="wake_wait_sheet_button">Turn off</string>
+    <string name="wake_check_screen_title">Are you awake?</string>
+    <string name="wake_check_seconds_format">%1$d s</string>
+    <string name="wake_check_confirm_button">Yes, I am up</string>
+    <string name="wake_check_time_up">Time is up.</string>
 </resources>

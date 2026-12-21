@@ -1,6 +1,6 @@
 # Riseup
 
-Android app for Riseup (`com.riseup.alarm`, version `0.2.8`, versionCode `30`), built with Kotlin, Jetpack Compose, Material 3, Navigation 3, Room (KSP, database version `3`), kotlinx-serialization-json, DataStore Preferences, and WorkManager (`androidx.work:work-runtime-ktx:2.12.0`). Adds Wake Up Check state machine logic (`WAKE_WAIT`, `WAKE_CHECK`, `RingReason.WAKE_CHECK`), exact timers (`WakeWaitReceiver`, `WakeCheckDeadlineReceiver`), `decideAfterPrep` routing, `EXTRA_LOUD` re-ringing with original missions, boot recovery, and Developer menu debug controls.
+Android app for Riseup (`com.riseup.alarm`, version `0.2.9`, versionCode `31`), built with Kotlin, Jetpack Compose, Material 3, Navigation 3, Room (KSP, database version `3`), kotlinx-serialization-json, DataStore Preferences, and WorkManager (`androidx.work:work-runtime-ktx:2.12.0`). Adds Wake Up Check UI and silent notifications: `WakeWaitScreen` with phrase-gated "Turn off now" sheet, ongoing `wake_wait` notification, silent full-screen `wake_check` notification, and the 100-second `WakeCheckPromptScreen`.
 
 ## Rules
 
@@ -10,9 +10,14 @@ Android app for Riseup (`com.riseup.alarm`, version `0.2.8`, versionCode `30`), 
 
 ## HOW TO TEST
 
-a. Alarm with Maths x1, Wake Up Check on, wait 3 min, monitor off. Developer > wake wait 1 minute.
-b. Finish the mission. Expected: state WAKE_WAIT (Diagnostics log).
-c. Wait 1 minute. Expected: log "WAKE_CHECK started, deadline in 100 s".
-d. Do nothing for 100 s. Expected: alarm rings again with the original mission.
-e. Finish it. Expected: a new wait starts (cycle repeats).
-f. Reboot during WAKE_WAIT. Expected: state resumes with the right remaining time.
+a. Run the prompt 30 steps with wait 1 minute. At the wait screen type the wrong phrase. Expected: button stays disabled.
+b. Type the right phrase. Expected: check turned off, next step starts.
+c. Repeat, lock the phone, wait until the check. Expected: screen turns on silently, no sound.
+d. Tap "Yes, I am up". Expected: session continues or completes.
+e. Repeat and ignore it. Expected: loud alarm with the original mission at 100 s.
+
+Verify the `wake_check` notification channel has no sound and no vibration:
+
+```powershell
+adb shell dumpsys notification --noredact | Select-String -Pattern "wake_check" -Context 0,8
+```
