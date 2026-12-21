@@ -11,6 +11,8 @@ enum class SessionState {
     PREP,
     MONITORING,
     SNOOZED,
+    WAKE_WAIT,
+    WAKE_CHECK,
     COMPLETED,
     INTERRUPTED,
 }
@@ -28,6 +30,7 @@ enum class EndReason {
 enum class RingReason {
     ALARM,
     RELAPSE,
+    WAKE_CHECK,
 }
 
 @Serializable
@@ -45,6 +48,8 @@ data class AlarmSession(
     val relapseCount: Int = 0,
     val snoozeCount: Int = 0,
     val snoozeUntil: Long = 0L,
+    val wakeWaitEndsAt: Long = 0L,
+    val wakeCheckDeadline: Long = 0L,
     val ringReason: RingReason = RingReason.ALARM,
     val endReason: EndReason = EndReason.NONE,
     val emergencyBeyondLimit: Boolean = false,

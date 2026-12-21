@@ -54,6 +54,7 @@ fun initialAudioModeForReason(ringReason: RingReason): AudioMode = when (ringRea
     RingReason.ALARM,
     RingReason.RELAPSE,
     -> AudioMode.NORMAL
+    RingReason.WAKE_CHECK -> AudioMode.EXTRA_LOUD
 }
 
 fun extraLoudDeadlineMs(

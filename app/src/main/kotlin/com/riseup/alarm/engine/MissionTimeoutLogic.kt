@@ -91,7 +91,9 @@ object MissionUiBus {
  */
 fun effectiveMissionTimeoutSec(alarmTimeoutSec: Int, ringReason: RingReason): Int = when (ringReason) {
     RingReason.ALARM -> alarmTimeoutSec.coerceIn(MISSION_TIMEOUT_SEC_RANGE)
-    RingReason.RELAPSE -> DEFAULT_MISSION_TIMEOUT_SEC
+    RingReason.RELAPSE,
+    RingReason.WAKE_CHECK,
+    -> DEFAULT_MISSION_TIMEOUT_SEC
 }
 
 fun computeMissionDeadlineMs(

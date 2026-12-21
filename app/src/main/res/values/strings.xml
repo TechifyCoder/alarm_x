@@ -498,4 +498,8 @@
     <string name="alarm_locked_snackbar">Alarm is locked. You can change it after it rings.</string>
     <string name="edit_alarm_locked_banner">This alarm is locked until %1$s.</string>
     <string name="developer_ignore_pre_ring_lock">Ignore pre-ring lock</string>
+    <string name="developer_skip_wake_wait">Skip wake wait now</string>
+    <string name="developer_skip_wake_wait_done">Wake wait skipped.</string>
+    <string name="developer_skip_wake_wait_none">No wake wait is active.</string>
+    <string name="developer_wake_wait_one_min">Wake wait = 1 minute (debug)</string>
 </resources>

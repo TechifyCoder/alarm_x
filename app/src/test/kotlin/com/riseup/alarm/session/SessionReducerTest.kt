@@ -211,6 +211,8 @@ class SessionReducerTest {
             SessionState.PREP to setOf("StartMonitor", "Finish", "EmergencyExit", "BootInterrupted"),
             SessionState.MONITORING to setOf("Relapse", "MonitorDone", "EmergencyExit", "BootInterrupted"),
             SessionState.SNOOZED to setOf("EmergencyExit"),
+            SessionState.WAKE_WAIT to setOf("StartMonitor", "Finish", "EmergencyExit", "BootInterrupted"),
+            SessionState.WAKE_CHECK to setOf("StartMonitor", "Finish", "EmergencyExit", "BootInterrupted"),
             SessionState.COMPLETED to setOf("Fire", "Clear"),
             SessionState.INTERRUPTED to setOf("Fire", "Clear"),
         )

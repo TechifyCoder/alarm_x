@@ -32,6 +32,9 @@ import com.riseup.alarm.engine.SoftChimePlayer
 import com.riseup.alarm.engine.SnoozeCoordinator
 import com.riseup.alarm.engine.SnoozeNotificationHelper
 import com.riseup.alarm.engine.SnoozeScheduler
+import com.riseup.alarm.engine.AndroidWakeUpCheckAlarmPort
+import com.riseup.alarm.engine.WakeUpCheckAlarmPort
+import com.riseup.alarm.engine.WakeUpCheckFlowCoordinator
 import com.riseup.alarm.engine.WakeupCheckCoordinator
 import com.riseup.alarm.engine.WakeupCheckNotificationHelper
 import com.riseup.alarm.engine.resolveEffectiveMonitorMinutes
@@ -110,6 +113,10 @@ object AppContainer {
     lateinit var inactivityAlarmPort: InactivityAlarmPort
         private set
     lateinit var wakeupCheckCoordinator: WakeupCheckCoordinator
+        private set
+    lateinit var wakeUpCheckAlarmPort: WakeUpCheckAlarmPort
+        private set
+    lateinit var wakeUpCheckFlowCoordinator: WakeUpCheckFlowCoordinator
         private set
     lateinit var shieldCoordinator: ShieldCoordinator
         private set
@@ -228,6 +235,21 @@ object AppContainer {
                 wakeupCheckCoordinator.onRelapseOrMonitorEnd()
             },
         )
+        val androidWakeUpCheckPort = AndroidWakeUpCheckAlarmPort(appContext)
+        wakeUpCheckAlarmPort = androidWakeUpCheckPort
+        wakeUpCheckFlowCoordinator = WakeUpCheckFlowCoordinator(
+            alarmRepository = alarmRepository,
+            sessionRepository = sessionRepository,
+            alarmPort = androidWakeUpCheckPort,
+            startRingingService = { alarmId -> AlarmRingingService.start(appContext, alarmId) },
+            monitorDurationMinutesProvider = {
+                val prefs = monitorStateStore.current()
+                resolveEffectiveMonitorMinutes(prefs.monitorOverrideMin, prefs.studySessionLengthMin)
+            },
+            onMonitorStarted = { startedAt, endsAt, alarmId ->
+                monitorCoordinator.onMonitorStarted(startedAt, endsAt, alarmId)
+            },
+        )
         prepTransitionCoordinator = PrepTransitionCoordinator(
             alarmRepository = alarmRepository,
             sessionRepository = sessionRepository,
@@ -242,6 +264,9 @@ object AppContainer {
             },
             onMonitorStarted = { startedAt, endsAt, alarmId ->
                 monitorCoordinator.onMonitorStarted(startedAt, endsAt, alarmId)
+            },
+            applyAfterPrep = { session ->
+                wakeUpCheckFlowCoordinator.applyAfterPrep(session)
             },
         )
         snoozeCoordinator = SnoozeCoordinator(
@@ -260,6 +285,20 @@ object AppContainer {
             },
             onSnoozeEndAndRing = {
                 snoozeCoordinator.endSnoozeIfDue()
+            },
+            onResumeWakeWait = { session ->
+                wakeUpCheckFlowCoordinator.resumeWakeWait(session)
+            },
+            onWakeWaitEndAndPrompt = { session ->
+                wakeUpCheckFlowCoordinator.onWakeWaitEnded(session.wakeWaitEndsAt.takeIf { it > 0L })
+            },
+            onResumeWakeCheck = { session ->
+                wakeUpCheckFlowCoordinator.resumeWakeCheck(session)
+            },
+            onWakeCheckFailAndRing = { session ->
+                wakeUpCheckFlowCoordinator.onWakeCheckDeadlineExpired(
+                    session.wakeCheckDeadline.takeIf { it > 0L },
+                )
             },
             onResumePrep = { session ->
                 prepTransitionCoordinator.ensurePrepAlarmScheduled(session)

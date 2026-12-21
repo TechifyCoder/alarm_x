@@ -54,6 +54,7 @@ import com.riseup.alarm.engine.INACTIVITY_LIMIT_MAX
 import com.riseup.alarm.engine.INACTIVITY_LIMIT_MIN
 import com.riseup.alarm.engine.MonitorPrefs
 import com.riseup.alarm.engine.RingingDebugOverrides
+import com.riseup.alarm.engine.WakeWaitDebugOverrides
 import com.riseup.alarm.engine.SCREEN_OFF_LIMIT_MAX
 import com.riseup.alarm.engine.SCREEN_OFF_LIMIT_MIN
 import com.riseup.alarm.engine.STUDY_SESSION_LENGTH_OPTIONS
@@ -907,9 +908,78 @@ fun SettingsScreen(
                         }
                     }
                     DebugDeveloperExtras()
+                    WakeWaitDeveloperControls()
                 }
             }
         }
         DebugSettingsExtras()
+    }
+}
+
+@Composable
+private fun WakeWaitDeveloperControls() {
+    val colors = RiseupThemeTokens.colors
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val forceOneMin by WakeWaitDebugOverrides.forceOneMinuteWaitFlow.collectAsStateWithLifecycle()
+    val skipDoneMsg = stringResource(R.string.developer_skip_wake_wait_done)
+    val skipNoneMsg = stringResource(R.string.developer_skip_wake_wait_none)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .clip(MaterialTheme.shapes.small)
+            .clickable {
+                scope.launch {
+                    val skipped = AppContainer.wakeUpCheckFlowCoordinator.skipWakeWaitNow()
+                    Toast.makeText(
+                        context,
+                        if (skipped) skipDoneMsg else skipNoneMsg,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+            .padding(vertical = RiseupSpacing.Space8),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.developer_skip_wake_wait),
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.textPrimary,
+        )
+        ChevronRightOutlineIcon(tint = colors.textMuted)
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .padding(vertical = RiseupSpacing.Space8),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.developer_wake_wait_one_min),
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.textPrimary,
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = RiseupSpacing.Space12),
+        )
+        Switch(
+            checked = forceOneMin,
+            onCheckedChange = { enabled -> WakeWaitDebugOverrides.setForceOneMinuteWait(enabled) },
+            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.onAccent,
+                checkedTrackColor = colors.accent,
+                checkedBorderColor = colors.accent,
+                uncheckedThumbColor = colors.textMuted,
+                uncheckedTrackColor = colors.surfaceHigh,
+                uncheckedBorderColor = colors.outline,
+            ),
+        )
     }
 }

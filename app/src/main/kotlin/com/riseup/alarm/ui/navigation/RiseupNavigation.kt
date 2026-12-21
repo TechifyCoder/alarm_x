@@ -119,6 +119,8 @@ fun RiseupNavigation(
                     backStack.add(MonitorPlaceholderRoute)
                 }
             }
+            SessionState.WAKE_WAIT,
+            SessionState.WAKE_CHECK,
             SessionState.IDLE,
             SessionState.COMPLETED,
             SessionState.INTERRUPTED,

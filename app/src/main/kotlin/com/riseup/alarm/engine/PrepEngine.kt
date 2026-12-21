@@ -123,6 +123,7 @@ class AndroidPrepAlarmPort(
 data class PrepAlarmOptions(
     val prepMinutes: Int,
     val awakeMonitorEnabled: Boolean,
+    val wakeUpCheckEnabled: Boolean = false,
 )
 
 class PrepTransitionCoordinator(
@@ -135,6 +136,7 @@ class PrepTransitionCoordinator(
     private val logInfo: (String) -> Unit = { msg -> AppLog.log("I", PREP_TAG, msg) },
     private val monitorDurationMinutesProvider: suspend () -> Int = { AppConfig.MONITOR_DEFAULT_MINUTES },
     private val onMonitorStarted: suspend (startedAt: Long, endsAt: Long, alarmId: Long) -> Unit = { _, _, _ -> },
+    private val applyAfterPrep: (suspend (AlarmSession) -> Boolean)? = null,
 ) {
     private val mutex = Mutex()
 
@@ -156,6 +158,7 @@ class PrepTransitionCoordinator(
         return PrepAlarmOptions(
             prepMinutes = clampPrepMinutes(alarm.prepMinutes),
             awakeMonitorEnabled = alarm.awakeMonitorEnabled,
+            wakeUpCheckEnabled = alarm.wakeUpCheckEnabled,
         )
     }
 
@@ -163,7 +166,7 @@ class PrepTransitionCoordinator(
         val current = sessionRepository.refresh()
         if (current.state != SessionState.MISSIONS_DONE) return@withLock false
         val options = loadOptionsForSession(current.alarmId)
-        if (options.prepMinutes == 0 && !options.awakeMonitorEnabled) {
+        if (options.prepMinutes == 0 && !options.awakeMonitorEnabled && !options.wakeUpCheckEnabled) {
             return@withLock sessionRepository.apply(SessionEvent.Finish) is SessionReduction.Ok
         }
         false
@@ -172,6 +175,10 @@ class PrepTransitionCoordinator(
     suspend fun startStudyingNow(): Boolean = mutex.withLock {
         val current = sessionRepository.refresh()
         if (current.state != SessionState.MISSIONS_DONE) return@withLock false
+        val customHandler = applyAfterPrep
+        if (customHandler != null) {
+            return@withLock customHandler(current)
+        }
         val options = loadOptionsForSession(current.alarmId)
         val now = clockMillis()
         val endsAt = if (options.awakeMonitorEnabled) {
@@ -257,6 +264,10 @@ class PrepTransitionCoordinator(
         prepAlarmPort.cancelPrepEnd()
         if (playChimeAndWake) {
             onPrepEndCue(current.alarmId)
+        }
+        val customHandler = applyAfterPrep
+        if (customHandler != null) {
+            return customHandler(current)
         }
         val options = loadOptionsForSession(current.alarmId)
         val now = clockMillis()

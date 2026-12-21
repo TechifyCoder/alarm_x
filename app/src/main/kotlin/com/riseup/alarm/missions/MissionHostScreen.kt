@@ -56,6 +56,9 @@ fun MissionHostScreen(
             onRelapseCompleted = {
                 AppContainer.monitorCoordinator.returnFromRelapseMissionToMonitoring()
             },
+            onWakeCheckMissionCompleted = {
+                AppContainer.wakeUpCheckFlowCoordinator.applyAfterPrep()
+            },
         ),
     ),
 ) {

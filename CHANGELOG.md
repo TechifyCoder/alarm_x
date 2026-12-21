@@ -2,6 +2,26 @@
 
 All notable changes to Riseup are documented here and kept in sync with `app/src/main/assets/version_history.json`. See [docs/RELEASE_NOTES_RULE.md](docs/RELEASE_NOTES_RULE.md).
 
+## [0.2.8] - 2026-12-21
+### Added
+- [verified] Added SessionState WAKE_WAIT/WAKE_CHECK, RingReason.WAKE_CHECK, wakeWaitEndsAt/wakeCheckDeadline fields, and StartWakeWait/WakeWaitEnded/WakeCheckFailed events.
+- [verified] Added WakeUpCheckEngine (WAKE_CHECK_SECONDS=100, WAKE_PHRASE, decideAfterPrep, AndroidWakeUpCheckAlarmPort, WakeUpCheckFlowCoordinator) plus WakeWaitReceiver and WakeCheckDeadlineReceiver.
+- [verified] Added BootRecoveryAction ResumeWakeWait, WakeWaitEndAndPrompt, ResumeWakeCheck, and WakeCheckFailAndRing wired in AppContainer.
+- [verified] Added Developer menu items Skip wake wait now and Wake wait = 1 minute (debug).
+- [verified] Added WakeUpCheckLogicTest covering reducer rows, 2x2 decideAfterPrep table, exact boundaries, reboot recovery, EXTRA_LOUD re-ring with original missions, and cycle restart.
+
+### Changed
+- [verified] Updated RingingBehaviorLogic.initialAudioModeForReason so RingReason.WAKE_CHECK starts in AudioMode.EXTRA_LOUD and MissionTimeoutLogic so it uses 40 s.
+- [verified] Routed PrepTransitionCoordinator, MissionHostViewModel, and MissionsDoneScreen through decideAfterPrep; WAKE_CHECK completion skips MissionsDone and Prep.
+- [verified] Updated ShieldPolicy.isEnforcedSessionState and RiseupNavigation for WAKE_WAIT and WAKE_CHECK.
+- [verified] Updated SessionReducerTest validByState map with WAKE_WAIT and WAKE_CHECK to satisfy its SessionState.entries loop.
+
+### Fixed
+
+### Known limits
+- [verified] showWakeCheckPrompt() is a stub logging "TODO prompt 31"; Wake Up Check UI and notifications are deferred to the next prompt.
+- [partial] On-device wait timer, re-ring, cycle repeat, and reboot recovery require a connected Android phone.
+
 ## [0.2.7] - 2026-12-21
 ### Added
 - [verified] Added PreRingLock.kt (isAlarmLocked, lockedUntil, formatLockUntilTime, AlarmLockedException, PreRingLockDebugOverride).

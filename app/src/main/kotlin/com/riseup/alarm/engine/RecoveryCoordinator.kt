@@ -14,6 +14,10 @@ sealed interface BootRecoveryAction {
     data object ResumeRinging : BootRecoveryAction
     data object ResumeSnooze : BootRecoveryAction
     data object SnoozeEndAndRing : BootRecoveryAction
+    data object ResumeWakeWait : BootRecoveryAction
+    data object WakeWaitEndAndPrompt : BootRecoveryAction
+    data object ResumeWakeCheck : BootRecoveryAction
+    data object WakeCheckFailAndRing : BootRecoveryAction
     data object ResumePrep : BootRecoveryAction
     data object FinishOrMonitor : BootRecoveryAction
     data object InterruptAndRelapse : BootRecoveryAction
@@ -40,6 +44,18 @@ fun decideBootRecovery(
             BootRecoveryAction.ResumeSnooze
         } else {
             BootRecoveryAction.SnoozeEndAndRing
+        }
+
+        SessionState.WAKE_WAIT -> if (nowMillis < session.wakeWaitEndsAt) {
+            BootRecoveryAction.ResumeWakeWait
+        } else {
+            BootRecoveryAction.WakeWaitEndAndPrompt
+        }
+
+        SessionState.WAKE_CHECK -> if (nowMillis < session.wakeCheckDeadline) {
+            BootRecoveryAction.ResumeWakeCheck
+        } else {
+            BootRecoveryAction.WakeCheckFailAndRing
         }
 
         SessionState.PREP -> if (nowMillis < session.prepEndsAt) {
@@ -69,6 +85,10 @@ class RecoveryCoordinator(
     private val logInfo: (String) -> Unit = { msg -> AppLog.log("I", RECOVERY_TAG, msg) },
     private val onResumeSnooze: ((AlarmSession) -> Unit)? = null,
     private val onSnoozeEndAndRing: (suspend (AlarmSession) -> Unit)? = null,
+    private val onResumeWakeWait: ((AlarmSession) -> Unit)? = null,
+    private val onWakeWaitEndAndPrompt: (suspend (AlarmSession) -> Unit)? = null,
+    private val onResumeWakeCheck: ((AlarmSession) -> Unit)? = null,
+    private val onWakeCheckFailAndRing: (suspend (AlarmSession) -> Unit)? = null,
     private val onResumePrep: (suspend (AlarmSession) -> Unit)? = null,
     private val onFinishOrMonitor: (suspend (AlarmSession) -> Unit)? = null,
     private val onInterruptAndRelapse: (suspend (AlarmSession) -> Unit)? = null,
@@ -100,6 +120,28 @@ class RecoveryCoordinator(
                     handler(session)
                 } else {
                     logInfo("TODO executor action=SnoozeEndAndRing")
+                }
+            }
+            BootRecoveryAction.ResumeWakeWait -> {
+                onResumeWakeWait?.invoke(session)
+            }
+            BootRecoveryAction.WakeWaitEndAndPrompt -> {
+                val handler = onWakeWaitEndAndPrompt
+                if (handler != null) {
+                    handler(session)
+                } else {
+                    logInfo("TODO executor action=WakeWaitEndAndPrompt")
+                }
+            }
+            BootRecoveryAction.ResumeWakeCheck -> {
+                onResumeWakeCheck?.invoke(session)
+            }
+            BootRecoveryAction.WakeCheckFailAndRing -> {
+                val handler = onWakeCheckFailAndRing
+                if (handler != null) {
+                    handler(session)
+                } else {
+                    logInfo("TODO executor action=WakeCheckFailAndRing")
                 }
             }
             BootRecoveryAction.ResumePrep -> {
@@ -161,6 +203,32 @@ class RecoveryCoordinator(
                     recoveryScope.launch { handler(session) }
                 } else {
                     logInfo("TODO executor action=SnoozeEndAndRing")
+                }
+            }
+            BootRecoveryAction.ResumeWakeWait -> {
+                if (session != null) {
+                    onResumeWakeWait?.invoke(session)
+                }
+            }
+            BootRecoveryAction.WakeWaitEndAndPrompt -> {
+                val handler = onWakeWaitEndAndPrompt
+                if (handler != null && session != null) {
+                    recoveryScope.launch { handler(session) }
+                } else {
+                    logInfo("TODO executor action=WakeWaitEndAndPrompt")
+                }
+            }
+            BootRecoveryAction.ResumeWakeCheck -> {
+                if (session != null) {
+                    onResumeWakeCheck?.invoke(session)
+                }
+            }
+            BootRecoveryAction.WakeCheckFailAndRing -> {
+                val handler = onWakeCheckFailAndRing
+                if (handler != null && session != null) {
+                    recoveryScope.launch { handler(session) }
+                } else {
+                    logInfo("TODO executor action=WakeCheckFailAndRing")
                 }
             }
             BootRecoveryAction.ResumePrep -> {

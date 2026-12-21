@@ -9,6 +9,8 @@ private val ACTIVE_STATES: Set<SessionState> = setOf(
     SessionState.MISSIONS_DONE,
     SessionState.PREP,
     SessionState.MONITORING,
+    SessionState.WAKE_WAIT,
+    SessionState.WAKE_CHECK,
 )
 
 sealed interface SessionEvent {
@@ -28,6 +30,9 @@ sealed interface SessionEvent {
     data class AutoDismiss(val now: Long) : SessionEvent
     data class Snooze(val now: Long, val until: Long) : SessionEvent
     data class SnoozeEnd(val now: Long) : SessionEvent
+    data class StartWakeWait(val endsAt: Long) : SessionEvent
+    data class WakeWaitEnded(val deadline: Long) : SessionEvent
+    data class WakeCheckFailed(val now: Long) : SessionEvent
     data object Clear : SessionEvent
 
     val logName: String
@@ -48,6 +53,9 @@ sealed interface SessionEvent {
             is AutoDismiss -> "AutoDismiss"
             is Snooze -> "Snooze"
             is SnoozeEnd -> "SnoozeEnd"
+            is StartWakeWait -> "StartWakeWait"
+            is WakeWaitEnded -> "WakeWaitEnded"
+            is WakeCheckFailed -> "WakeCheckFailed"
             Clear -> "Clear"
         }
 }
@@ -87,6 +95,8 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
                     relapseCount = 0,
                     snoozeCount = 0,
                     snoozeUntil = 0L,
+                    wakeWaitEndsAt = 0L,
+                    wakeCheckDeadline = 0L,
                     ringReason = RingReason.ALARM,
                     endReason = EndReason.NONE,
                     emergencyBeyondLimit = false,
@@ -179,11 +189,17 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
             }
 
         is SessionEvent.StartMonitor ->
-            if (state == SessionState.MISSIONS_DONE || state == SessionState.PREP) {
+            if (state == SessionState.MISSIONS_DONE ||
+                state == SessionState.PREP ||
+                state == SessionState.WAKE_WAIT ||
+                state == SessionState.WAKE_CHECK
+            ) {
                 SessionReduction.Ok(
                     current.copy(
                         state = SessionState.MONITORING,
                         monitorEndsAt = event.monitorEndsAt,
+                        wakeWaitEndsAt = 0L,
+                        wakeCheckDeadline = 0L,
                     ),
                 )
             } else {
@@ -191,11 +207,17 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
             }
 
         SessionEvent.Finish ->
-            if (state == SessionState.MISSIONS_DONE || state == SessionState.PREP) {
+            if (state == SessionState.MISSIONS_DONE ||
+                state == SessionState.PREP ||
+                state == SessionState.WAKE_WAIT ||
+                state == SessionState.WAKE_CHECK
+            ) {
                 SessionReduction.Ok(
                     current.copy(
                         state = SessionState.COMPLETED,
                         endReason = EndReason.DONE,
+                        wakeWaitEndsAt = 0L,
+                        wakeCheckDeadline = 0L,
                     ),
                 )
             } else {
@@ -217,6 +239,8 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
                         missionProgressJson = "",
                         prepEndsAt = 0L,
                         monitorEndsAt = 0L,
+                        wakeWaitEndsAt = 0L,
+                        wakeCheckDeadline = 0L,
                     ),
                 )
             } else {
@@ -292,6 +316,54 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
                         state = SessionState.RINGING,
                         ringStartedAt = event.now,
                         snoozeUntil = 0L,
+                    ),
+                )
+            } else {
+                SessionReduction.Rejected(ERROR_ILLEGAL_TRANSITION)
+            }
+
+        is SessionEvent.StartWakeWait ->
+            if (state == SessionState.MISSIONS_DONE || state == SessionState.PREP) {
+                SessionReduction.Ok(
+                    current.copy(
+                        state = SessionState.WAKE_WAIT,
+                        wakeWaitEndsAt = event.endsAt,
+                        wakeCheckDeadline = 0L,
+                    ),
+                )
+            } else {
+                SessionReduction.Rejected(ERROR_ILLEGAL_TRANSITION)
+            }
+
+        is SessionEvent.WakeWaitEnded ->
+            if (state == SessionState.WAKE_WAIT) {
+                SessionReduction.Ok(
+                    current.copy(
+                        state = SessionState.WAKE_CHECK,
+                        wakeCheckDeadline = event.deadline,
+                    ),
+                )
+            } else {
+                SessionReduction.Rejected(ERROR_ILLEGAL_TRANSITION)
+            }
+
+        is SessionEvent.WakeCheckFailed ->
+            if (state == SessionState.WAKE_CHECK) {
+                SessionReduction.Ok(
+                    current.copy(
+                        state = SessionState.RINGING,
+                        firedAt = event.now,
+                        ringStartedAt = event.now,
+                        missionLastProgressAt = 0L,
+                        muteCount = 0,
+                        ringReason = RingReason.WAKE_CHECK,
+                        relapseCount = current.relapseCount + 1,
+                        missionIndex = 0,
+                        missionProgressJson = "",
+                        prepEndsAt = 0L,
+                        monitorEndsAt = 0L,
+                        wakeWaitEndsAt = 0L,
+                        wakeCheckDeadline = 0L,
                     ),
                 )
             } else {

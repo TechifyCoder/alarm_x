@@ -41,6 +41,7 @@ class MissionHostViewModel(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val logError: (String) -> Unit = { code -> AppLog.log("E", "MissionHost", code) },
     private val onRelapseCompleted: (suspend () -> Unit)? = null,
+    private val onWakeCheckMissionCompleted: (suspend () -> Unit)? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MissionHostUiState())
@@ -120,11 +121,12 @@ class MissionHostViewModel(
         val reduction = sessionRepository.apply(
             SessionEvent.MissionDone(isLast = isLast, now = System.currentTimeMillis()),
         )
-        if (reduction is SessionReduction.Ok &&
-            reduction.session.state == SessionState.MISSIONS_DONE &&
-            reduction.session.ringReason == RingReason.RELAPSE
-        ) {
-            onRelapseCompleted?.invoke()
+        if (reduction is SessionReduction.Ok && reduction.session.state == SessionState.MISSIONS_DONE) {
+            when (reduction.session.ringReason) {
+                RingReason.RELAPSE -> onRelapseCompleted?.invoke()
+                RingReason.WAKE_CHECK -> onWakeCheckMissionCompleted?.invoke()
+                RingReason.ALARM -> Unit
+            }
         }
     }
 
@@ -133,6 +135,7 @@ class MissionHostViewModel(
             alarmRepository: AlarmRepository,
             sessionRepository: SessionRepository,
             onRelapseCompleted: (suspend () -> Unit)? = null,
+            onWakeCheckMissionCompleted: (suspend () -> Unit)? = null,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -140,6 +143,7 @@ class MissionHostViewModel(
                     alarmRepository = alarmRepository,
                     sessionRepository = sessionRepository,
                     onRelapseCompleted = onRelapseCompleted,
+                    onWakeCheckMissionCompleted = onWakeCheckMissionCompleted,
                 ) as T
         }
     }

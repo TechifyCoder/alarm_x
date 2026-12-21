@@ -1,6 +1,6 @@
 # Riseup
 
-Android app for Riseup (`com.riseup.alarm`, version `0.2.7`, versionCode `29`), built with Kotlin, Jetpack Compose, Material 3, Navigation 3, Room (KSP, database version `3`), kotlinx-serialization-json, DataStore Preferences, and WorkManager (`androidx.work:work-runtime-ktx:2.12.0`). Adds pre-ring lock enforcement in `AlarmRepository` (`E_ALARM_LOCKED`), Home lock chip and swipe snap-back, read-only Create/Edit mode, and a debug-only Developer menu toggle to ignore the lock.
+Android app for Riseup (`com.riseup.alarm`, version `0.2.8`, versionCode `30`), built with Kotlin, Jetpack Compose, Material 3, Navigation 3, Room (KSP, database version `3`), kotlinx-serialization-json, DataStore Preferences, and WorkManager (`androidx.work:work-runtime-ktx:2.12.0`). Adds Wake Up Check state machine logic (`WAKE_WAIT`, `WAKE_CHECK`, `RingReason.WAKE_CHECK`), exact timers (`WakeWaitReceiver`, `WakeCheckDeadlineReceiver`), `decideAfterPrep` routing, `EXTRA_LOUD` re-ringing with original missions, boot recovery, and Developer menu debug controls.
 
 ## Rules
 
@@ -10,7 +10,9 @@ Android app for Riseup (`com.riseup.alarm`, version `0.2.7`, versionCode `29`), 
 
 ## HOW TO TEST
 
-a. Create an alarm 12 minutes from now with lock 10 min. Expected: free to edit now.
-b. Wait until 10 minutes before. Expected: chip appears, toggle disabled.
-c. Try to swipe-delete and to open Edit. Expected: snackbar and read-only banner.
-d. Let it ring and finish. Expected: unlocked again (daily alarm unlocked until the next window).
+a. Alarm with Maths x1, Wake Up Check on, wait 3 min, monitor off. Developer > wake wait 1 minute.
+b. Finish the mission. Expected: state WAKE_WAIT (Diagnostics log).
+c. Wait 1 minute. Expected: log "WAKE_CHECK started, deadline in 100 s".
+d. Do nothing for 100 s. Expected: alarm rings again with the original mission.
+e. Finish it. Expected: a new wait starts (cycle repeats).
+f. Reboot during WAKE_WAIT. Expected: state resumes with the right remaining time.
