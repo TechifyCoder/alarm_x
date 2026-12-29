@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.riseup.alarm.data.MathsDifficulty
 import com.riseup.alarm.data.MissionConfig
+import com.riseup.alarm.data.QR_DEFAULT_LABEL
 import com.riseup.alarm.data.RunningMode
 import com.riseup.alarm.diag.AppLog
 
@@ -35,6 +36,10 @@ fun resolveMissionConfigOrFallback(
     -> {
         logError(ERROR_MISSION_FALLBACK)
         MissionConfig.Maths(difficulty = MathsDifficulty.EASY, count = 3)
+    }
+    is MissionConfig.Qr -> {
+        logError(ERROR_MISSION_FALLBACK)
+        QR_FALLBACK_MATHS_CONFIG
     }
 }
 
@@ -92,6 +97,17 @@ object MissionRegistry {
         )
     }
 
+    private val qrRunner: MissionRunner = { config, startProgressJson, onProgress, onComplete ->
+        val qrConfig = config as? MissionConfig.Qr
+            ?: MissionConfig.Qr(label = QR_DEFAULT_LABEL, codeHash = "")
+        QrMissionRunner(
+            config = qrConfig,
+            startProgressJson = startProgressJson,
+            onProgress = onProgress,
+            onComplete = onComplete,
+        )
+    }
+
     fun runnerFor(config: MissionConfig): MissionRunner = when (config) {
         is MissionConfig.Maths -> mathsRunner
         is MissionConfig.Squats -> squatsRunner
@@ -99,5 +115,6 @@ object MissionRegistry {
             RunningMode.SPOT -> spotRunningRunner
             RunningMode.STRAIGHT -> straightRunningRunner
         }
+        is MissionConfig.Qr -> qrRunner
     }
 }

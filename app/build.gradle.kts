@@ -12,8 +12,8 @@ android {
     applicationId = "com.riseup.alarm"
     minSdk = 26
     targetSdk = 36
-    versionCode = 39
-    versionName = "0.3.4"
+    versionCode = 40
+    versionName = "0.3.5"
   }
 
   buildTypes {
@@ -103,4 +103,7 @@ dependencies {
   implementation(libs.androidx.camera.lifecycle)
   implementation(libs.androidx.camera.view)
   implementation(libs.androidx.lifecycle.service)
+
+  // Barcode / QR decoding (Apache-2.0, offline, no ML libraries)
+  implementation(libs.zxing.core)
 }

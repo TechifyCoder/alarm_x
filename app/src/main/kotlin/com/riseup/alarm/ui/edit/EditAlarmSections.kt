@@ -368,6 +368,7 @@ internal fun MissionsSection(
     onAddClick: () -> Unit,
     errorMessage: String?,
     enabled: Boolean = true,
+    onTryQr: (MissionConfig.Qr) -> Unit = {},
 ) {
     val colors = RiseupThemeTokens.colors
     SectionCard(title = stringResource(R.string.section_missions)) {
@@ -387,6 +388,11 @@ internal fun MissionsSection(
                     onMoveUp = { onMoveUp(index) },
                     onMoveDown = { onMoveDown(index) },
                     onRemove = { onRemove(index) },
+                    onTryQr = if (mission is MissionConfig.Qr && mission.codeHash.isNotBlank()) {
+                        { onTryQr(mission) }
+                    } else {
+                        null
+                    },
                 )
             }
         }
@@ -422,6 +428,7 @@ private fun MissionRow(
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onRemove: () -> Unit,
+    onTryQr: (() -> Unit)? = null,
 ) {
     val colors = RiseupThemeTokens.colors
     val summary = localizedMissionSummary(mission)
@@ -442,33 +449,51 @@ private fun MissionRow(
                 color = colors.textPrimary,
             )
             Row(
-                horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space4),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(
-                    onClick = onMoveUp,
-                    enabled = canMoveUp,
-                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space4),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ChevronUpOutlineIcon(
-                        tint = if (canMoveUp) colors.textPrimary else colors.textMuted,
-                    )
+                    IconButton(
+                        onClick = onMoveUp,
+                        enabled = canMoveUp,
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    ) {
+                        ChevronUpOutlineIcon(
+                            tint = if (canMoveUp) colors.textPrimary else colors.textMuted,
+                        )
+                    }
+                    IconButton(
+                        onClick = onMoveDown,
+                        enabled = canMoveDown,
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    ) {
+                        ChevronDownOutlineIcon(
+                            tint = if (canMoveDown) colors.textPrimary else colors.textMuted,
+                        )
+                    }
+                    IconButton(
+                        onClick = onRemove,
+                        enabled = canRemove,
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    ) {
+                        TrashOutlineIcon(tint = if (canRemove) colors.textPrimary else colors.textMuted)
+                    }
                 }
-                IconButton(
-                    onClick = onMoveDown,
-                    enabled = canMoveDown,
-                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-                ) {
-                    ChevronDownOutlineIcon(
-                        tint = if (canMoveDown) colors.textPrimary else colors.textMuted,
-                    )
-                }
-                IconButton(
-                    onClick = onRemove,
-                    enabled = canRemove,
-                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-                ) {
-                    TrashOutlineIcon(tint = if (canRemove) colors.textPrimary else colors.textMuted)
+                if (onTryQr != null) {
+                    TextButton(
+                        onClick = onTryQr,
+                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.qr_try_it),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.accent,
+                        )
+                    }
                 }
             }
         }
@@ -497,6 +522,10 @@ internal fun localizedMissionSummary(mission: MissionConfig): String = when (mis
         RunningMode.STRAIGHT -> stringResource(R.string.summary_running_straight, mission.targetMeters)
         RunningMode.SPOT -> stringResource(R.string.summary_running_spot, mission.targetSteps)
     }
+    is MissionConfig.Qr -> stringResource(
+        R.string.summary_qr,
+        mission.label.ifBlank { stringResource(R.string.qr_default_label) },
+    )
 }
 
 @Composable

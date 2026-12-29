@@ -13,6 +13,8 @@ val MATHS_COUNT_RANGE: IntRange = 1..10
 val SQUATS_REPS_RANGE: IntRange = 5..30
 val RUNNING_TARGET_METERS: Set<Int> = setOf(25, 50, 100, 200)
 val RUNNING_TARGET_STEPS: Set<Int> = setOf(80, 150, 300)
+const val QR_LABEL_MAX_LENGTH: Int = 30
+const val QR_DEFAULT_LABEL: String = "QR code"
 
 @Serializable
 enum class MathsDifficulty {
@@ -49,6 +51,13 @@ sealed class MissionConfig {
         val mode: RunningMode,
         val targetMeters: Int,
         val targetSteps: Int,
+    ) : MissionConfig()
+
+    @Serializable
+    @SerialName("qr")
+    data class Qr(
+        val label: String,
+        val codeHash: String,
     ) : MissionConfig()
 }
 

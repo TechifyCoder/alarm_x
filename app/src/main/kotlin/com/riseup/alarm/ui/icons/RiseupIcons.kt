@@ -475,3 +475,48 @@ fun CheckCircleOutlineIcon(
         drawLine(tint, Offset(w * 0.45f, h * 0.64f), Offset(w * 0.68f, h * 0.38f), strokeWidth, StrokeCap.Round)
     }
 }
+
+/** Rounded-outline QR code mission icon drawn directly in Compose. */
+@Composable
+fun QrOutlineIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(IconSize)) {
+        val strokeWidth = IconStrokeWidth.toPx()
+        val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val w = size.width
+        val h = size.height
+        val box = w * 0.28f
+        val corner = CornerRadius(w * 0.05f, w * 0.05f)
+        // Top-left finder
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.16f, h * 0.16f),
+            size = Size(box, box),
+            cornerRadius = corner,
+            style = stroke,
+        )
+        // Top-right finder
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.56f, h * 0.16f),
+            size = Size(box, box),
+            cornerRadius = corner,
+            style = stroke,
+        )
+        // Bottom-left finder
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.16f, h * 0.56f),
+            size = Size(box, box),
+            cornerRadius = corner,
+            style = stroke,
+        )
+        // Bottom-right code pattern marks
+        drawLine(tint, Offset(w * 0.58f, h * 0.58f), Offset(w * 0.72f, h * 0.58f), strokeWidth, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.58f, h * 0.58f), Offset(w * 0.58f, h * 0.72f), strokeWidth, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.82f, h * 0.66f), Offset(w * 0.82f, h * 0.82f), strokeWidth, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.68f, h * 0.82f), Offset(w * 0.82f, h * 0.82f), strokeWidth, StrokeCap.Round)
+    }
+}

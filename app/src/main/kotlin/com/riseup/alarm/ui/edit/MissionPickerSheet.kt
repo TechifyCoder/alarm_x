@@ -1,5 +1,12 @@
 package com.riseup.alarm.ui.edit
 
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -7,7 +14,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
@@ -20,37 +29,64 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.data.MATHS_COUNT_RANGE
 import com.riseup.alarm.data.MathsDifficulty
 import com.riseup.alarm.data.MissionConfig
+import com.riseup.alarm.data.QR_LABEL_MAX_LENGTH
 import com.riseup.alarm.data.RUNNING_TARGET_METERS
 import com.riseup.alarm.data.RUNNING_TARGET_STEPS
 import com.riseup.alarm.data.RunningMode
 import com.riseup.alarm.data.SQUATS_REPS_RANGE
+import com.riseup.alarm.missions.QrCameraPermissionState
+import com.riseup.alarm.missions.QrCameraScanner
+import com.riseup.alarm.missions.clampQrLabel
+import com.riseup.alarm.missions.decideQrCameraPermissionState
+import com.riseup.alarm.missions.sha256Hex
+import com.riseup.alarm.missions.shouldShowQrTorchControl
+import com.riseup.alarm.reliability.buildAppDetailsIntent
+import com.riseup.alarm.reliability.launchIntentWithAppDetailsFallback
 import com.riseup.alarm.ui.icons.MinusOutlineIcon
 import com.riseup.alarm.ui.icons.PlusOutlineIcon
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
+import kotlinx.coroutines.launch
 
 private enum class MissionPickerType {
     MATHS,
     SQUATS,
     RUNNING,
+    QR,
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -60,6 +96,11 @@ internal fun MissionPickerSheet(
     onAddMission: (MissionConfig) -> Unit,
 ) {
     val colors = RiseupThemeTokens.colors
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    val defaultQrLabel = stringResource(R.string.qr_default_label)
+
     var selectedType by remember { mutableStateOf<MissionPickerType?>(null) }
     var mathsDifficulty by remember { mutableStateOf(MathsDifficulty.MEDIUM) }
     var mathsCount by remember { mutableIntStateOf(3) }
@@ -67,6 +108,58 @@ internal fun MissionPickerSheet(
     var runningMode by remember { mutableStateOf(RunningMode.STRAIGHT) }
     var runningMeters by remember { mutableIntStateOf(50) }
     var runningSteps by remember { mutableIntStateOf(150) }
+
+    var capturedCodeHash by remember { mutableStateOf<String?>(null) }
+    var qrLabel by remember { mutableStateOf(defaultQrLabel) }
+    var qrTorchEnabled by remember { mutableStateOf(false) }
+    var qrHasFlash by remember { mutableStateOf(false) }
+    var qrCameraUnavailable by remember { mutableStateOf(false) }
+    var hasCameraPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    var cameraPermissionAsked by remember { mutableStateOf(false) }
+    var cameraDeniedThisSession by remember { mutableStateOf(false) }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasCameraPermission = granted
+        cameraPermissionAsked = true
+        cameraDeniedThisSession = !granted
+        scope.launch { AppContainer.alarmMetaStore.markQrCameraPermissionAsked() }
+    }
+
+    LaunchedEffect(selectedType) {
+        if (selectedType == MissionPickerType.QR) {
+            hasCameraPermission = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.CAMERA,
+            ) == PackageManager.PERMISSION_GRANTED
+            cameraPermissionAsked = AppContainer.alarmMetaStore.hasAskedQrCameraPermission()
+            qrCameraUnavailable = false
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val grantedNow = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.CAMERA,
+                ) == PackageManager.PERMISSION_GRANTED
+                hasCameraPermission = grantedNow
+                if (grantedNow) {
+                    cameraDeniedThisSession = false
+                    qrCameraUnavailable = false
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -102,6 +195,16 @@ internal fun MissionPickerSheet(
                         title = stringResource(R.string.mission_running),
                         description = stringResource(R.string.mission_running_desc),
                         onClick = { selectedType = MissionPickerType.RUNNING },
+                    )
+                    MissionChoiceCard(
+                        title = stringResource(R.string.mission_qr_picker_title),
+                        description = stringResource(R.string.mission_qr_desc),
+                        onClick = {
+                            capturedCodeHash = null
+                            qrLabel = defaultQrLabel
+                            qrTorchEnabled = false
+                            selectedType = MissionPickerType.QR
+                        },
                     )
                 }
                 MissionPickerType.MATHS -> {
@@ -226,6 +329,240 @@ internal fun MissionPickerSheet(
                         },
                     )
                 }
+                MissionPickerType.QR -> {
+                    val shouldShowRationale = context.shouldShowRationaleSafe(Manifest.permission.CAMERA)
+                    val permissionState = decideQrCameraPermissionState(
+                        hasPermission = hasCameraPermission,
+                        permissionAsked = cameraPermissionAsked,
+                        shouldShowRationale = shouldShowRationale,
+                        deniedThisSession = cameraDeniedThisSession,
+                    )
+                    when (permissionState) {
+                        QrCameraPermissionState.NEEDS_RATIONALE -> {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = colors.surfaceHigh,
+                                shape = MaterialTheme.shapes.medium,
+                                border = BorderStroke(width = 1.dp, color = colors.outline),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.qr_camera_rationale),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colors.textPrimary,
+                                    modifier = Modifier.padding(RiseupSpacing.Space16),
+                                )
+                            }
+                            SheetActions(
+                                onBack = { selectedType = null },
+                                onConfirm = {
+                                    scope.launch { AppContainer.alarmMetaStore.markQrCameraPermissionAsked() }
+                                    cameraPermissionAsked = true
+                                    cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                                },
+                                confirmText = stringResource(R.string.qr_camera_allow),
+                            )
+                        }
+                        QrCameraPermissionState.DENIED_OPEN_SETTINGS -> {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = colors.surfaceHigh,
+                                shape = MaterialTheme.shapes.medium,
+                                border = BorderStroke(width = 1.dp, color = colors.danger),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.qr_camera_denied),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colors.danger,
+                                    modifier = Modifier.padding(RiseupSpacing.Space16),
+                                )
+                            }
+                            SheetActions(
+                                onBack = { selectedType = null },
+                                onConfirm = {
+                                    launchIntentWithAppDetailsFallback(
+                                        intents = listOf(buildAppDetailsIntent(context.packageName)),
+                                        packageName = context.packageName,
+                                        starter = { context.startActivity(it) },
+                                    )
+                                },
+                                confirmText = stringResource(R.string.action_open_settings),
+                            )
+                        }
+                        QrCameraPermissionState.GRANTED -> {
+                            val currentHash = capturedCodeHash
+                            if (currentHash == null) {
+                                Text(
+                                    text = stringResource(R.string.qr_register_prompt),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colors.textPrimary,
+                                )
+                                if (qrCameraUnavailable) {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        color = colors.surfaceHigh,
+                                        shape = MaterialTheme.shapes.medium,
+                                        border = BorderStroke(width = 1.dp, color = colors.danger),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.qr_camera_denied),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = colors.danger,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.padding(RiseupSpacing.Space16),
+                                        )
+                                    }
+                                } else {
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(3f / 4f),
+                                        color = colors.surfaceHigh,
+                                        shape = MaterialTheme.shapes.medium,
+                                        border = BorderStroke(width = 1.dp, color = colors.outline),
+                                    ) {
+                                        QrCameraScanner(
+                                            enabled = true,
+                                            torchEnabled = qrTorchEnabled && qrHasFlash,
+                                            onTorchAvailableChanged = { available ->
+                                                qrHasFlash = available
+                                                if (!available) qrTorchEnabled = false
+                                            },
+                                            onCodeDecoded = { rawText ->
+                                                capturedCodeHash = sha256Hex(rawText)
+                                                qrTorchEnabled = false
+                                            },
+                                            onCameraOpenFailed = { qrCameraUnavailable = true },
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
+                                    if (shouldShowQrTorchControl(qrHasFlash)) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .defaultMinSize(minHeight = 48.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.qr_torch_label),
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                color = colors.textPrimary,
+                                            )
+                                            Switch(
+                                                checked = qrTorchEnabled,
+                                                onCheckedChange = { qrTorchEnabled = it },
+                                                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                                                colors = SwitchDefaults.colors(
+                                                    checkedThumbColor = colors.onAccent,
+                                                    checkedTrackColor = colors.accent,
+                                                    uncheckedThumbColor = colors.textMuted,
+                                                    uncheckedTrackColor = colors.surfaceHigh,
+                                                    uncheckedBorderColor = colors.outline,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = RiseupSpacing.Space8, bottom = RiseupSpacing.Space16),
+                                    horizontalArrangement = Arrangement.Start,
+                                ) {
+                                    TextButton(
+                                        onClick = {
+                                            qrTorchEnabled = false
+                                            selectedType = null
+                                        },
+                                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.action_back),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = colors.textPrimary,
+                                        )
+                                    }
+                                }
+                            } else {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = colors.surfaceHigh,
+                                    shape = MaterialTheme.shapes.small,
+                                    border = BorderStroke(width = 1.dp, color = colors.success),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.qr_code_found),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = colors.textPrimary,
+                                        modifier = Modifier.padding(RiseupSpacing.Space16),
+                                    )
+                                }
+                                OutlinedTextField(
+                                    value = qrLabel,
+                                    onValueChange = { qrLabel = clampQrLabel(it) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    shape = MaterialTheme.shapes.small,
+                                    label = {
+                                        Text(
+                                            text = stringResource(R.string.qr_label_field),
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                    },
+                                    supportingText = {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.label_counter,
+                                                qrLabel.length,
+                                                QR_LABEL_MAX_LENGTH,
+                                            ),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = colors.textMuted,
+                                        )
+                                    },
+                                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.textPrimary),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = colors.accent,
+                                        unfocusedBorderColor = colors.outline,
+                                        focusedTextColor = colors.textPrimary,
+                                        unfocusedTextColor = colors.textPrimary,
+                                        cursorColor = colors.textPrimary,
+                                    ),
+                                )
+                                OutlinedButton(
+                                    onClick = { capturedCodeHash = null },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 48.dp),
+                                    shape = CircleShape,
+                                    border = BorderStroke(width = 1.dp, color = colors.outline),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.qr_scan_again),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = colors.textPrimary,
+                                    )
+                                }
+                                SheetActions(
+                                    onBack = {
+                                        capturedCodeHash = null
+                                        selectedType = null
+                                    },
+                                    onConfirm = {
+                                        val finalLabel = clampQrLabel(qrLabel.ifBlank { defaultQrLabel })
+                                        onAddMission(
+                                            MissionConfig.Qr(
+                                                label = finalLabel,
+                                                codeHash = currentHash,
+                                            ),
+                                        )
+                                    },
+                                    confirmText = stringResource(R.string.qr_save_code),
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -316,6 +653,7 @@ private fun StepperRow(
 private fun SheetActions(
     onBack: () -> Unit,
     onConfirm: () -> Unit,
+    confirmText: String = stringResource(R.string.action_add_mission),
 ) {
     val colors = RiseupThemeTokens.colors
     Row(
@@ -345,9 +683,20 @@ private fun SheetActions(
             ),
         ) {
             Text(
-                text = stringResource(R.string.action_add_mission),
+                text = confirmText,
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
     }
+}
+
+private fun Context.shouldShowRationaleSafe(permission: String): Boolean {
+    val activity = findActivitySafe() ?: return true
+    return ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
+}
+
+private tailrec fun Context.findActivitySafe(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivitySafe()
+    else -> null
 }

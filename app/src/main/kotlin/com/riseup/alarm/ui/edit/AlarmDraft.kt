@@ -159,4 +159,5 @@ fun formatMissionSummary(mission: MissionConfig): String = when (mission) {
         RunningMode.STRAIGHT -> "Running, ${mission.targetMeters} m straight"
         RunningMode.SPOT -> "Running, ${mission.targetSteps} steps on the spot"
     }
+    is MissionConfig.Qr -> "QR code, ${mission.label}"
 }

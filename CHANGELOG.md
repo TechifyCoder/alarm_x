@@ -2,6 +2,21 @@
 
 All notable changes to Riseup are documented here and kept in sync with `app/src/main/assets/version_history.json`. See [docs/RELEASE_NOTES_RULE.md](docs/RELEASE_NOTES_RULE.md).
 
+## [0.3.5] - 2026-12-29
+### Added
+- [verified] Added MissionConfig.Qr(label, codeHash) using SHA-256 hex (raw text never stored), E_QR_MISSING and E_QR_LABEL validation, QrOutlineIcon on Home cards, and com.google.zxing:core 3.6.0.
+- [partial] Added CameraX registration sheet (QR_CODE, EAN_13, EAN_8, UPC_A, UPC_E, CODE_128, CODE_39, DATA_MATRIX), in-context camera rationale/denied settings guard, live QrMissionRunner (<= 5 fps Y-plane decode, flash-gated torch, 200 ms wrong vibrate and 2 s banner, 40 s pause-rule touches), 3-try Maths MEDIUM x3 fallback, and standalone Try it preview.
+- [verified] Added QrMissionTest covering SHA-256 hash matching, non-storage of raw text, 30/31 char labels, duplicate code registration, rotated/angled QR and barcode luminance decode, 5 fps throttle, camera permission states, mid-mission kill recovery, 3-try fallback, and 40 s pause timer.
+
+### Changed
+- [verified] Updated MissionRegistry, EditAlarmSections, EditAlarmScreen, MissionPickerSheet, AlarmDraft, HomeComponents, strings.xml, and README.md for 0.3.5.
+
+### Fixed
+
+### Known limits
+- [verified] Someone can scan a picture of the code from another device. Place the code far from the bed.
+- [partial] Live CameraX YUV_420_888 PreviewView, physical torch LED control, OS permission dialogs, and hardware 200 ms vibration require a connected Android phone.
+
 ## [0.3.4] - 2026-12-29
 ### Added
 - [verified] Added Alarm.timelapseMinutes (default 30, 30 to 240 min), Room MIGRATION_3_4 (DB v4), E_TL_RANGE validation, and Study timelapse step-5 length stepper.

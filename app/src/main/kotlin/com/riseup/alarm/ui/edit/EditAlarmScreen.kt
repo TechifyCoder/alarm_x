@@ -11,6 +11,7 @@ import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,7 +50,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.riseup.alarm.AppContainer
@@ -60,6 +64,9 @@ import com.riseup.alarm.data.formatLockUntilTime
 import com.riseup.alarm.data.validateAlarm
 import java.time.ZoneId
 import com.riseup.alarm.diag.AppLog
+import com.riseup.alarm.missions.QrMissionRunner
+import com.riseup.alarm.reliability.buildAppDetailsIntent
+import com.riseup.alarm.reliability.launchIntentWithAppDetailsFallback
 import com.riseup.alarm.ui.icons.ArrowBackOutlineIcon
 import com.riseup.alarm.ui.settings.ReliabilityGateDialog
 import com.riseup.alarm.ui.theme.RiseupSpacing
@@ -90,6 +97,9 @@ fun EditAlarmScreen(
     var showMissionSheet by rememberSaveable { mutableStateOf(false) }
     var useKeypadInput by rememberSaveable { mutableStateOf(false) }
     var showReliabilityGateDialog by rememberSaveable { mutableStateOf(false) }
+    var tryQrMission by remember { mutableStateOf<MissionConfig.Qr?>(null) }
+    var tryQrMatched by remember { mutableStateOf(false) }
+    var tryQrCameraUnavailable by remember { mutableStateOf(false) }
 
     val attemptSave = {
         val draftSnapshot = uiState.draft
@@ -353,6 +363,11 @@ fun EditAlarmScreen(
                                 },
                                 errorMessage = errorText.takeIf { uiState.validationSection == ValidationSection.MISSIONS },
                                 enabled = !isLocked,
+                                onTryQr = { qr ->
+                                    tryQrMatched = false
+                                    tryQrCameraUnavailable = false
+                                    tryQrMission = qr
+                                },
                             )
                             AfterWakeupSection(
                                 prepMinutes = draft.prepMinutes,
@@ -428,6 +443,28 @@ fun EditAlarmScreen(
             onAddMission = { mission ->
                 showMissionSheet = false
                 viewModel.addMission(mission)
+            },
+        )
+    }
+
+    tryQrMission?.let { qrMission ->
+        QrTryPreviewDialog(
+            mission = qrMission,
+            matched = tryQrMatched,
+            cameraUnavailable = tryQrCameraUnavailable,
+            onMatched = { tryQrMatched = true },
+            onCameraUnavailable = { tryQrCameraUnavailable = true },
+            onOpenSettings = {
+                launchIntentWithAppDetailsFallback(
+                    intents = listOf(buildAppDetailsIntent(context.packageName)),
+                    packageName = context.packageName,
+                    starter = { context.startActivity(it) },
+                )
+            },
+            onDismiss = {
+                tryQrMission = null
+                tryQrMatched = false
+                tryQrCameraUnavailable = false
             },
         )
     }
@@ -514,8 +551,135 @@ private fun localizedValidationError(error: AlarmValidationError): String = stri
         AlarmValidationError.E_LOCK_VALUE -> R.string.error_lock_value
         AlarmValidationError.E_WAKE_WAIT -> R.string.error_wake_wait
         AlarmValidationError.E_TL_RANGE -> R.string.error_tl_range
+        AlarmValidationError.E_QR_MISSING -> R.string.error_qr_missing
+        AlarmValidationError.E_QR_LABEL -> R.string.error_qr_label
     },
 )
+
+@Composable
+private fun QrTryPreviewDialog(
+    mission: MissionConfig.Qr,
+    matched: Boolean,
+    cameraUnavailable: Boolean,
+    onMatched: () -> Unit,
+    onCameraUnavailable: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = RiseupThemeTokens.colors
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = RiseupSpacing.Space16),
+            color = colors.background,
+            shape = MaterialTheme.shapes.large,
+            border = BorderStroke(width = 1.dp, color = colors.outline),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(RiseupSpacing.Space24),
+                verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space16),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.qr_try_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.textPrimary,
+                    )
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_close),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textPrimary,
+                        )
+                    }
+                }
+                when {
+                    matched -> {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = colors.surfaceHigh,
+                            shape = MaterialTheme.shapes.small,
+                            border = BorderStroke(width = 1.dp, color = colors.success),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.qr_try_matched),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colors.textPrimary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(RiseupSpacing.Space16),
+                            )
+                        }
+                        Button(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 56.dp),
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.accent,
+                                contentColor = colors.onAccent,
+                            ),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.action_close),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                    }
+                    cameraUnavailable -> {
+                        Text(
+                            text = stringResource(R.string.qr_camera_denied),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.danger,
+                            textAlign = TextAlign.Center,
+                        )
+                        Button(
+                            onClick = onOpenSettings,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 56.dp),
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.accent,
+                                contentColor = colors.onAccent,
+                            ),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.action_open_settings),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                    }
+                    else -> {
+                        QrMissionRunner(
+                            config = mission,
+                            startProgressJson = "",
+                            onProgress = {},
+                            onComplete = onMatched,
+                            tryMode = true,
+                            onTryCameraUnavailable = onCameraUnavailable,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
 private fun resolveRingtoneTitle(
     context: Context,

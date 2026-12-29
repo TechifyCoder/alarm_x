@@ -34,6 +34,8 @@ enum class AlarmValidationError(val code: String, val message: String) {
     E_LOCK_VALUE("E_LOCK_VALUE", "Lock time is not valid."),
     E_WAKE_WAIT("E_WAKE_WAIT", "Wake Up Check wait must be 3, 5 or 10 minutes."),
     E_TL_RANGE("E_TL_RANGE", "Timelapse must be 30 to 240 minutes."),
+    E_QR_MISSING("E_QR_MISSING", "Scan your code first."),
+    E_QR_LABEL("E_QR_LABEL", "Label must be 30 characters or fewer."),
 }
 
 fun validateAlarm(alarm: Alarm): AlarmValidationError? {
@@ -60,15 +62,27 @@ fun validateAlarm(alarm: Alarm): AlarmValidationError? {
     }
 
     for (mission in missions) {
-        val valid = when (mission) {
-            is MissionConfig.Maths -> mission.count in MATHS_COUNT_RANGE
-            is MissionConfig.Squats -> mission.reps in SQUATS_REPS_RANGE
-            is MissionConfig.Running ->
-                mission.targetMeters in RUNNING_TARGET_METERS &&
-                    mission.targetSteps in RUNNING_TARGET_STEPS
-        }
-        if (!valid) {
-            return AlarmValidationError.E_MISSION_PARAM
+        when (mission) {
+            is MissionConfig.Maths -> if (mission.count !in MATHS_COUNT_RANGE) {
+                return AlarmValidationError.E_MISSION_PARAM
+            }
+            is MissionConfig.Squats -> if (mission.reps !in SQUATS_REPS_RANGE) {
+                return AlarmValidationError.E_MISSION_PARAM
+            }
+            is MissionConfig.Running -> if (
+                mission.targetMeters !in RUNNING_TARGET_METERS ||
+                mission.targetSteps !in RUNNING_TARGET_STEPS
+            ) {
+                return AlarmValidationError.E_MISSION_PARAM
+            }
+            is MissionConfig.Qr -> {
+                if (mission.codeHash.isBlank()) {
+                    return AlarmValidationError.E_QR_MISSING
+                }
+                if (mission.label.length > QR_LABEL_MAX_LENGTH) {
+                    return AlarmValidationError.E_QR_LABEL
+                }
+            }
         }
     }
 

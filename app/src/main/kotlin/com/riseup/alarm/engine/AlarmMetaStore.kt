@@ -52,8 +52,18 @@ class AlarmMetaStore(
         }
     }
 
+    suspend fun hasAskedQrCameraPermission(): Boolean =
+        dataStore.data.first()[KEY_QR_CAMERA_ASKED] ?: false
+
+    suspend fun markQrCameraPermissionAsked() {
+        dataStore.edit { prefs ->
+            prefs[KEY_QR_CAMERA_ASKED] = true
+        }
+    }
+
     companion object {
         private val KEY_NOTIF_ASKED = booleanPreferencesKey("notification_permission_asked")
+        private val KEY_QR_CAMERA_ASKED = booleanPreferencesKey("qr_camera_permission_asked")
         private fun lastFiredKey(alarmId: Long) = longPreferencesKey("last_fired_$alarmId")
     }
 }
