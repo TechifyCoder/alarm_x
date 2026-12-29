@@ -1,6 +1,9 @@
 package com.riseup.alarm.engine
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.riseup.alarm.data.Alarm
 import com.riseup.alarm.data.AlarmDao
 import com.riseup.alarm.data.AlarmRepository
@@ -27,12 +30,16 @@ import com.riseup.alarm.session.SessionState
 import com.riseup.alarm.session.reduce
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -180,10 +187,7 @@ class MissionSoundPauseRuleTest {
     fun progressKeptAfterTimeout_andRunningStepsAndSquatRepsKeepSoundPaused() = runTest(testDispatcher) {
         val dir = Files.createTempDirectory("riseup_pause_progress").toFile()
         try {
-            val ds = PreferenceDataStoreFactory.create(
-                scope = backgroundScope,
-                produceFile = { File(dir, "session.preferences_pb") },
-            )
+            val ds = FileBackedPreferencesDataStore(File(dir, "session.json"))
             val sessionRepo = SessionRepository(ds, backgroundScope, logInfo = {}, logError = {})
             val dao = FakePauseAlarmDao()
             val alarmId = dao.insert(
@@ -200,7 +204,12 @@ class MissionSoundPauseRuleTest {
             sessionRepo.apply(SessionEvent.Fire(alarmId, now))
             sessionRepo.apply(SessionEvent.StartMissionAt(now, usedMute = true))
 
-            val vm = MissionHostViewModel(AlarmRepository(dao), sessionRepo, testDispatcher)
+            val vm = MissionHostViewModel(
+                alarmRepository = AlarmRepository(dao),
+                sessionRepository = sessionRepo,
+                ioDispatcher = testDispatcher,
+                clockMillis = { now },
+            )
             vm.bindSession(sessionRepo.refresh())
             advanceUntilIdle()
 
@@ -328,10 +337,7 @@ class MissionSoundPauseRuleTest {
     fun lockAt30s_andProcessKillAt30sVs50s_restoresCorrectMutedState() = runTest(testDispatcher) {
         val dir = Files.createTempDirectory("riseup_pause_kill").toFile()
         try {
-            val ds = PreferenceDataStoreFactory.create(
-                scope = backgroundScope,
-                produceFile = { File(dir, "session.preferences_pb") },
-            )
+            val ds = FileBackedPreferencesDataStore(File(dir, "session.json"))
             val repo1 = SessionRepository(ds, backgroundScope, logInfo = {}, logError = {})
             val t0 = 8_000_000L
             repo1.apply(SessionEvent.Fire(1L, t0))
@@ -353,10 +359,8 @@ class MissionSoundPauseRuleTest {
             assertFalse(h1.engine.currentMuted)
 
             // Fresh DataStore simulating StartMission at t1 with NO touches afterwards
-            val ds2 = PreferenceDataStoreFactory.create(
-                scope = backgroundScope,
-                produceFile = { File(dir, "session_kill.preferences_pb") },
-            )
+            val killFile = File(dir, "session_kill.json")
+            val ds2 = FileBackedPreferencesDataStore(killFile)
             val repoBeforeKill = SessionRepository(ds2, backgroundScope, logInfo = {}, logError = {})
             val t1 = 9_000_000L
             repoBeforeKill.apply(SessionEvent.Fire(2L, t1))
@@ -364,7 +368,8 @@ class MissionSoundPauseRuleTest {
             MissionActivityClock.reset()
 
             // Process kill + restart at 30 s -> still paused until 40 s
-            val repoAt30s = SessionRepository(ds2, backgroundScope, logInfo = {}, logError = {})
+            val dsAt30s = FileBackedPreferencesDataStore(killFile)
+            val repoAt30s = SessionRepository(dsAt30s, backgroundScope, logInfo = {}, logError = {})
             val sessionAt30s = repoAt30s.refresh()
             val h30 = Harness(40)
             val mutedAt30s = h30.engine.restoreOnServiceStart(
@@ -378,7 +383,8 @@ class MissionSoundPauseRuleTest {
             assertFalse(h30.engine.currentMuted)
 
             // Process kill + restart at 50 s -> playing immediately after restart
-            val repoAt50s = SessionRepository(ds2, backgroundScope, logInfo = {}, logError = {})
+            val dsAt50s = FileBackedPreferencesDataStore(killFile)
+            val repoAt50s = SessionRepository(dsAt50s, backgroundScope, logInfo = {}, logError = {})
             val sessionAt50s = repoAt50s.refresh()
             val h50 = Harness(40)
             val mutedAt50s = h50.engine.restoreOnServiceStart(
@@ -430,6 +436,40 @@ class MissionSoundPauseRuleTest {
         val touched = (reduce(session, SessionEvent.MissionTouch(35L)) as SessionReduction.Ok).session
         assertEquals("""{"x":1}""", touched.missionProgressJson)
         assertEquals(35L, touched.missionLastProgressAt)
+    }
+}
+
+private class FileBackedPreferencesDataStore(
+    private val file: File,
+) : DataStore<Preferences> {
+    private val writeMutex = Mutex()
+    private val state = MutableStateFlow(readFromDisk())
+
+    override val data: Flow<Preferences> = state.asStateFlow()
+
+    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+        writeMutex.withLock {
+            val current = readFromDisk()
+            val updated = transform(current)
+            writeToDisk(updated)
+            state.value = updated
+            updated
+        }
+
+    private fun readFromDisk(): Preferences {
+        if (!file.exists()) return emptyPreferences()
+        val raw = file.readText()
+        val mutable = emptyPreferences().toMutablePreferences()
+        mutable[SessionRepository.KEY_SESSION_JSON] = raw
+        return mutable
+    }
+
+    private fun writeToDisk(prefs: Preferences) {
+        file.parentFile?.mkdirs()
+        val tmp = File(file.parentFile, "${file.name}.tmp")
+        val raw = prefs[stringPreferencesKey(SessionRepository.KEY_SESSION_JSON.name)] ?: ""
+        tmp.writeText(raw)
+        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
     }
 }
 

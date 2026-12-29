@@ -42,6 +42,7 @@ class MissionHostViewModel(
     private val logError: (String) -> Unit = { code -> AppLog.log("E", "MissionHost", code) },
     private val onRelapseCompleted: (suspend () -> Unit)? = null,
     private val onWakeCheckMissionCompleted: (suspend () -> Unit)? = null,
+    private val clockMillis: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MissionHostUiState())
@@ -97,7 +98,7 @@ class MissionHostViewModel(
     }
 
     fun onProgress(json: String) {
-        val now = System.currentTimeMillis()
+        val now = clockMillis()
         MissionActivityClock.touch(now)
         MissionUiBus.clearTimeoutMessage()
         viewModelScope.launch(ioDispatcher) {
@@ -118,7 +119,7 @@ class MissionHostViewModel(
         completedIndex = current.missionIndex
         val isLast = current.missionIndex >= current.missions.lastIndex
 
-        val now = System.currentTimeMillis()
+        val now = clockMillis()
         MissionActivityClock.touch(now)
         val reduction = sessionRepository.apply(
             SessionEvent.MissionDone(isLast = isLast, now = now),
