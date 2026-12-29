@@ -218,6 +218,7 @@ class TimelapseStartCoordinator(
     private val logInfo: (String) -> Unit = { msg -> AppLog.log("I", TL_START_TAG, msg) },
     private val onPostNotification: () -> Unit = {},
     private val onCancelNotification: () -> Unit = {},
+    private val alarmTimelapseMinutesProvider: suspend (Long) -> Int = { timelapseMinutesProvider() },
 ) {
     private val mutex = Mutex()
 
@@ -248,7 +249,7 @@ class TimelapseStartCoordinator(
         if (current.tlStartDeadline > 0L && now >= current.tlStartDeadline) {
             return@withLock false
         }
-        val minutes = timelapseMinutesProvider().coerceAtLeast(1)
+        val minutes = alarmTimelapseMinutesProvider(current.alarmId).coerceAtLeast(1)
         val endsAt = now + minutes.toLong() * 60_000L
         val reduction = sessionRepository.apply(
             SessionEvent.TlStarted(monitorEndsAt = endsAt, mode = mode),

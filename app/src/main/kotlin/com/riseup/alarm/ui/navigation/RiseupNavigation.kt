@@ -59,6 +59,7 @@ import com.riseup.alarm.ui.ringing.PrepScreen
 import com.riseup.alarm.ui.ringing.RingingScreen
 import com.riseup.alarm.ui.ringing.SnoozedScreen
 import com.riseup.alarm.ui.ringing.StudyStandScreen
+import com.riseup.alarm.ui.ringing.TimelapseEmergencyExitScreen
 import com.riseup.alarm.ui.ringing.TimelapseEncodeScreen
 import com.riseup.alarm.ui.ringing.TimelapseSetupScreen
 import com.riseup.alarm.ui.ringing.WakeCheckPromptScreen
@@ -94,6 +95,15 @@ fun RiseupNavigation(
     )
 
     val context = androidx.compose.ui.platform.LocalContext.current
+
+    val settingsAllowedRoutes = setOf<NavKey>(
+        SettingsRoute,
+        TimelapseEmergencyExitRoute,
+        DiagnosticsRoute,
+        SensorLabRoute,
+        ReliabilityRoute,
+        ShieldGuideRoute,
+    )
 
     LaunchedEffect(session.state) {
         if (session.state != SessionState.WAKE_WAIT) {
@@ -143,16 +153,17 @@ fun RiseupNavigation(
                         backStack.add(WakeupCheckRoute)
                     }
                 } else if (session.monitorMode == MonitorMode.STAND) {
-                    val target = when {
-                        timelapseSnap.isRecording || timelapseSnap.openStudyStandRequested -> StudyStandRoute
-                        timelapseSnap.setupPending -> TimelapseSetupRoute
-                        else -> MonitorPlaceholderRoute
+                    if (backStack.lastOrNull() !in settingsAllowedRoutes) {
+                        val target = when {
+                            timelapseSnap.setupPending -> TimelapseSetupRoute
+                            else -> StudyStandRoute
+                        }
+                        if (backStack.lastOrNull() != target) {
+                            backStack.clear()
+                            backStack.add(target)
+                        }
                     }
-                    if (backStack.lastOrNull() != target) {
-                        backStack.clear()
-                        backStack.add(target)
-                    }
-                } else if (backStack.lastOrNull() != MonitorPlaceholderRoute) {
+                } else if (backStack.lastOrNull() !in settingsAllowedRoutes && backStack.lastOrNull() != MonitorPlaceholderRoute) {
                     backStack.clear()
                     backStack.add(MonitorPlaceholderRoute)
                 }
@@ -183,11 +194,14 @@ fun RiseupNavigation(
                 val keepCompleteScreen = (
                     last == MissionsDoneRoute ||
                         last == MonitorPlaceholderRoute ||
-                        last == TimelapseEncodeRoute
+                        last == TimelapseEncodeRoute ||
+                        last == TimelapseEmergencyExitRoute
                     ) &&
                     session.state == SessionState.COMPLETED &&
-                    session.endReason == EndReason.DONE
-                if (encodeSnap.status != TimelapseEncodeStatus.IDLE && last == StudyStandRoute) {
+                    (session.endReason == EndReason.DONE || session.endReason == EndReason.EMERGENCY)
+                if (encodeSnap.status != TimelapseEncodeStatus.IDLE &&
+                    (last == StudyStandRoute || last == TimelapseEmergencyExitRoute)
+                ) {
                     backStack.clear()
                     backStack.add(TimelapseEncodeRoute)
                 } else if (!keepCompleteScreen && (
@@ -202,6 +216,7 @@ fun RiseupNavigation(
                             last == StudyStandRoute ||
                             last == TimelapseSetupRoute ||
                             last == TimelapseEncodeRoute ||
+                            last == TimelapseEmergencyExitRoute ||
                             last == WakeupCheckRoute
                         )
                 ) {
@@ -224,11 +239,14 @@ fun RiseupNavigation(
         if (timelapseSnap.openStudyStandRequested && backStack.lastOrNull() != StudyStandRoute) {
             backStack.clear()
             backStack.add(StudyStandRoute)
-        } else if (session.state == SessionState.MONITORING && session.monitorMode == MonitorMode.STAND && activeWakeupCheck == null) {
+        } else if (session.state == SessionState.MONITORING &&
+            session.monitorMode == MonitorMode.STAND &&
+            activeWakeupCheck == null &&
+            backStack.lastOrNull() !in settingsAllowedRoutes
+        ) {
             val target = when {
-                timelapseSnap.isRecording -> StudyStandRoute
                 timelapseSnap.setupPending -> TimelapseSetupRoute
-                else -> MonitorPlaceholderRoute
+                else -> StudyStandRoute
             }
             if (backStack.lastOrNull() != target) {
                 backStack.clear()
@@ -266,7 +284,11 @@ fun RiseupNavigation(
                             when (tab) {
                                 RiseupTab.Alarms -> {
                                     backStack.clear()
-                                    backStack.add(HomeRoute)
+                                    if (session.state == SessionState.MONITORING && session.monitorMode == MonitorMode.STAND) {
+                                        backStack.add(StudyStandRoute)
+                                    } else {
+                                        backStack.add(HomeRoute)
+                                    }
                                 }
                                 RiseupTab.Settings -> {
                                     if (backStack.firstOrNull() != HomeRoute) {
@@ -297,6 +319,7 @@ fun RiseupNavigation(
                     last != MissionsDoneRoute &&
                     last != PrepRoute &&
                     last != MonitorPlaceholderRoute &&
+                    last != StudyStandRoute &&
                     last != WakeupCheckRoute &&
                     !(last == TimelapseSetupRoute && !timelapseSnap.isTestMode) &&
                     backStack.size > 1
@@ -358,6 +381,9 @@ fun RiseupNavigation(
                         onOpenTimelapseTest = {
                             TimelapseRuntime.beginOneMinuteTest("test_${System.currentTimeMillis()}")
                             backStack.add(TimelapseSetupRoute)
+                        },
+                        onOpenTimelapseEmergencyExit = {
+                            backStack.add(TimelapseEmergencyExitRoute)
                         },
                     )
                 }
@@ -475,14 +501,30 @@ fun RiseupNavigation(
                 entry<StudyStandRoute> {
                     StudyStandScreen(
                         session = session,
-                        onStopComplete = {
-                            if (session.state == SessionState.MONITORING) {
-                                backStack.clear()
-                                backStack.add(MonitorPlaceholderRoute)
-                            } else {
-                                backStack.clear()
-                                backStack.add(HomeRoute)
+                        onOpenSettings = {
+                            if (backStack.lastOrNull() != SettingsRoute) {
+                                backStack.add(SettingsRoute)
                             }
+                        },
+                    )
+                }
+                entry<TimelapseEmergencyExitRoute> {
+                    TimelapseEmergencyExitScreen(
+                        session = session,
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeLastOrNull()
+                            }
+                        },
+                        onOpenEncode = {
+                            if (backStack.lastOrNull() != TimelapseEncodeRoute) {
+                                backStack.clear()
+                                backStack.add(TimelapseEncodeRoute)
+                            }
+                        },
+                        onDoneEmpty = {
+                            backStack.clear()
+                            backStack.add(HomeRoute)
                         },
                     )
                 }

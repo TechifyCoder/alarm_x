@@ -3,11 +3,14 @@ package com.riseup.alarm.engine
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.riseup.alarm.AppConfig
+import com.riseup.alarm.session.MonitorMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -29,6 +32,11 @@ data class MonitorPrefs(
     val lastInactivityScheduleAtMillis: Long = 0L,
     val pendingCheckStartedAtMillis: Long = 0L,
     val pendingCheckTarget: Int = 0,
+    val savedMonitorMode: String = MonitorMode.SCREEN.name,
+    val savedTimelapseSessionId: String = "",
+    val savedTimelapseUseFront: Boolean = true,
+    val lastFrameAtMillis: Long = 0L,
+    val capturePaused: Boolean = false,
 )
 
 class MonitorStateStore(
@@ -48,6 +56,11 @@ class MonitorStateStore(
             lastInactivityScheduleAtMillis = (p[KEY_LAST_INACTIVITY_SCHEDULE_MS] ?: 0L).coerceAtLeast(0L),
             pendingCheckStartedAtMillis = (p[KEY_PENDING_CHECK_STARTED_MS] ?: 0L).coerceAtLeast(0L),
             pendingCheckTarget = p[KEY_PENDING_CHECK_TARGET] ?: 0,
+            savedMonitorMode = p[KEY_SAVED_MONITOR_MODE] ?: MonitorMode.SCREEN.name,
+            savedTimelapseSessionId = p[KEY_SAVED_TL_SESSION_ID].orEmpty(),
+            savedTimelapseUseFront = p[KEY_SAVED_TL_USE_FRONT] ?: true,
+            lastFrameAtMillis = (p[KEY_LAST_FRAME_AT_MS] ?: 0L).coerceAtLeast(0L),
+            capturePaused = p[KEY_CAPTURE_PAUSED] ?: false,
         )
     }
 
@@ -121,6 +134,40 @@ class MonitorStateStore(
         }
     }
 
+    suspend fun saveStandSession(
+        modeName: String,
+        sessionId: String? = null,
+        useFront: Boolean? = null,
+        lastFrameAtMillis: Long? = null,
+        capturePaused: Boolean? = null,
+    ) {
+        dataStore.edit { p ->
+            p[KEY_SAVED_MONITOR_MODE] = modeName
+            if (sessionId != null) {
+                p[KEY_SAVED_TL_SESSION_ID] = sessionId
+            }
+            if (useFront != null) {
+                p[KEY_SAVED_TL_USE_FRONT] = useFront
+            }
+            if (lastFrameAtMillis != null) {
+                p[KEY_LAST_FRAME_AT_MS] = lastFrameAtMillis.coerceAtLeast(0L)
+            }
+            if (capturePaused != null) {
+                p[KEY_CAPTURE_PAUSED] = capturePaused
+            }
+        }
+    }
+
+    suspend fun updateCaptureHeartbeat(
+        lastFrameAtMillis: Long,
+        paused: Boolean,
+    ) {
+        dataStore.edit { p ->
+            p[KEY_LAST_FRAME_AT_MS] = lastFrameAtMillis.coerceAtLeast(0L)
+            p[KEY_CAPTURE_PAUSED] = paused
+        }
+    }
+
     suspend fun clearActiveMonitorState() {
         dataStore.edit { p ->
             p[KEY_OFF_SINCE_MS] = 0L
@@ -129,6 +176,11 @@ class MonitorStateStore(
             p[KEY_LAST_INACTIVITY_SCHEDULE_MS] = 0L
             p[KEY_PENDING_CHECK_STARTED_MS] = 0L
             p[KEY_PENDING_CHECK_TARGET] = 0
+            p[KEY_SAVED_MONITOR_MODE] = MonitorMode.SCREEN.name
+            p[KEY_SAVED_TL_SESSION_ID] = ""
+            p[KEY_SAVED_TL_USE_FRONT] = true
+            p[KEY_LAST_FRAME_AT_MS] = 0L
+            p[KEY_CAPTURE_PAUSED] = false
         }
     }
 
@@ -143,5 +195,10 @@ class MonitorStateStore(
         private val KEY_LAST_INACTIVITY_SCHEDULE_MS = longPreferencesKey("last_inactivity_schedule_ms")
         private val KEY_PENDING_CHECK_STARTED_MS = longPreferencesKey("pending_check_started_ms")
         private val KEY_PENDING_CHECK_TARGET = intPreferencesKey("pending_check_target")
+        private val KEY_SAVED_MONITOR_MODE = stringPreferencesKey("saved_monitor_mode")
+        private val KEY_SAVED_TL_SESSION_ID = stringPreferencesKey("saved_tl_session_id")
+        private val KEY_SAVED_TL_USE_FRONT = booleanPreferencesKey("saved_tl_use_front")
+        private val KEY_LAST_FRAME_AT_MS = longPreferencesKey("last_frame_at_ms")
+        private val KEY_CAPTURE_PAUSED = booleanPreferencesKey("capture_paused")
     }
 }

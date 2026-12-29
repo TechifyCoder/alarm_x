@@ -95,6 +95,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".engine.CaptureLostReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".engine.InactivityCheckReceiver"
             android:exported="false" />
 

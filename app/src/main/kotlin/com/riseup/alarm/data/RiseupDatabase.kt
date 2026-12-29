@@ -7,7 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [Alarm::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class RiseupDatabase : RoomDatabase() {
@@ -47,6 +47,16 @@ abstract class RiseupDatabase : RoomDatabase() {
         val MIGRATION_2_3: Migration = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 MIGRATION_2_3_STATEMENTS.forEach { sql -> db.execSQL(sql) }
+            }
+        }
+
+        val MIGRATION_3_4_STATEMENTS: List<String> = listOf(
+            "ALTER TABLE `alarms` ADD COLUMN `timelapseMinutes` INTEGER NOT NULL DEFAULT 30",
+        )
+
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_3_4_STATEMENTS.forEach { sql -> db.execSQL(sql) }
             }
         }
     }

@@ -21,6 +21,7 @@ import com.riseup.alarm.data.PreRingLockDebugOverride
 import com.riseup.alarm.data.RAMP_SECONDS_RANGE
 import com.riseup.alarm.data.SNOOZE_LIMIT_RANGE
 import com.riseup.alarm.data.SNOOZE_MINUTES_RANGE
+import com.riseup.alarm.data.TIMELAPSE_MINUTES_RANGE
 import com.riseup.alarm.data.WAKE_UP_CHECK_WAIT_OPTIONS
 import com.riseup.alarm.data.lockedUntil
 import com.riseup.alarm.data.validateAlarm
@@ -355,6 +356,12 @@ class EditAlarmViewModel(
         }
     }
 
+    fun setTimelapseMinutes(minutes: Int) {
+        updateDraft(clearSection = ValidationSection.ADVANCED) {
+            it.copy(timelapseMinutes = minutes.coerceIn(TIMELAPSE_MINUTES_RANGE))
+        }
+    }
+
     fun save() {
         val currentDraft = _uiState.value.draft ?: return
         if (!saveInProgress.compareAndSet(false, true)) return
@@ -441,6 +448,7 @@ class EditAlarmViewModel(
         AlarmValidationError.E_SNOOZE_LIMIT_RANGE,
         AlarmValidationError.E_LOCK_VALUE,
         AlarmValidationError.E_WAKE_WAIT,
+        AlarmValidationError.E_TL_RANGE,
         -> ValidationSection.ADVANCED
     }
 

@@ -1,5 +1,8 @@
 package com.riseup.alarm.timelapse
 
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -36,6 +39,7 @@ enum class TimelapsePauseReason {
     NONE,
     HOT,
     LOW_BATTERY,
+    LOW_STORAGE,
 }
 
 enum class TimelapseCameraLens {
@@ -127,6 +131,18 @@ fun shouldFlushMeta(frameCount: Int): Boolean =
 
 fun shouldStartCameraOnServiceIntent(hasStartCaptureExtra: Boolean): Boolean =
     hasStartCaptureExtra
+
+private val TL_CLOCK_24H: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
+private val TL_CLOCK_12H: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm", Locale.US)
+
+fun formatTimelapseEndClock(
+    untilMillis: Long,
+    zoneId: ZoneId = ZoneId.systemDefault(),
+    is24Hour: Boolean = false,
+): String {
+    val formatter = if (is24Hour) TL_CLOCK_24H else TL_CLOCK_12H
+    return Instant.ofEpochMilli(untilMillis).atZone(zoneId).format(formatter)
+}
 
 fun formatFreeStorageGb(freeBytes: Long): String {
     val gb = freeBytes.coerceAtLeast(0L).toDouble() / (1024.0 * 1024.0 * 1024.0)
@@ -228,11 +244,12 @@ object TimelapseRuntime {
         )
     }
 
-    fun requestOpenStudyStand(sessionId: String? = null) {
+    fun requestOpenStudyStand(sessionId: String? = null, useFrontCamera: Boolean? = null) {
         val current = _snapshot.value
         _snapshot.value = current.copy(
             openStudyStandRequested = true,
             sessionId = sessionId?.takeIf { it.isNotBlank() } ?: current.sessionId,
+            useFrontCamera = useFrontCamera ?: current.useFrontCamera,
         )
     }
 

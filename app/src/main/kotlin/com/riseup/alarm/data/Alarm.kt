@@ -55,4 +55,6 @@ data class Alarm(
     val wakeUpCheckWaitMin: Int = 5,
     @ColumnInfo(defaultValue = "0")
     val timelapseEnabled: Boolean = false,
+    @ColumnInfo(defaultValue = "30")
+    val timelapseMinutes: Int = AppConfig.TL_MIN_DEFAULT,
 )

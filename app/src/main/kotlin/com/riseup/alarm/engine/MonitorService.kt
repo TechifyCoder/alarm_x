@@ -20,6 +20,7 @@ import com.riseup.alarm.AppContainer
 import com.riseup.alarm.MainActivity
 import com.riseup.alarm.R
 import com.riseup.alarm.diag.AppLog
+import com.riseup.alarm.session.MonitorMode
 import com.riseup.alarm.session.SessionState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +33,7 @@ import kotlinx.coroutines.launch
 
 private const val MONITOR_SERVICE_TAG = "MonitorService"
 private const val NOTIFICATION_UPDATE_MS = 60_000L
+private const val STAND_CAPTURE_POLL_MS = 5_000L
 
 class MonitorService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -118,14 +120,33 @@ class MonitorService : Service() {
 
         if (tickerJob == null) {
             tickerJob = serviceScope.launch {
+                var lastNotifiedAtMs = System.currentTimeMillis()
                 while (isActive && !stopRequested) {
-                    delay(NOTIFICATION_UPDATE_MS)
+                    val current = AppContainer.sessionRepository.session.value
+                    val tickDelayMs = if (current.monitorMode == MonitorMode.STAND) {
+                        STAND_CAPTURE_POLL_MS
+                    } else {
+                        NOTIFICATION_UPDATE_MS
+                    }
+                    delay(tickDelayMs)
                     val s = AppContainer.sessionRepository.session.value
                     if (s.state != SessionState.MONITORING) {
                         stopSafely()
                         break
                     }
-                    updateNotification(formatMonitorMinutesLeft(s.monitorEndsAt - System.currentTimeMillis()))
+                    val now = System.currentTimeMillis()
+                    if (shouldAutoEndAt(s.monitorEndsAt, now)) {
+                        AppContainer.monitorCoordinator.onMonitorEndFired(s.monitorEndsAt)
+                        break
+                    }
+                    if (s.monitorMode == MonitorMode.STAND) {
+                        val relapsed = AppContainer.monitorCoordinator.evaluateCaptureLost(now)
+                        if (relapsed) break
+                    }
+                    if (now - lastNotifiedAtMs >= NOTIFICATION_UPDATE_MS) {
+                        lastNotifiedAtMs = now
+                        updateNotification(formatMonitorMinutesLeft(s.monitorEndsAt - now))
+                    }
                 }
             }
         }

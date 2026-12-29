@@ -13,6 +13,7 @@ import android.content.pm.ServiceInfo
 import android.os.BatteryManager
 import android.os.Build
 import android.os.StatFs
+import android.text.format.DateFormat
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -26,8 +27,7 @@ import com.riseup.alarm.AppContainer
 import com.riseup.alarm.MainActivity
 import com.riseup.alarm.R
 import com.riseup.alarm.diag.AppLog
-import com.riseup.alarm.session.MonitorMode
-import com.riseup.alarm.session.SessionEvent
+import com.riseup.alarm.session.SessionState
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -36,6 +36,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val TIMELAPSE_TAG = "TimelapseService"
+private const val HEARTBEAT_PERSIST_INTERVAL_MS = 5_000L
+private const val CAPTURE_ALARM_REFRESH_INTERVAL_MS = 15_000L
 
 class TimelapseService : LifecycleService() {
 
@@ -45,6 +47,8 @@ class TimelapseService : LifecycleService() {
     private var sessionDir: File? = null
     private var startedAtMs: Long = 0L
     private var lastSavedAtMs: Long = 0L
+    private var lastPersistedHeartbeatMs: Long = 0L
+    private var lastCaptureAlarmRefreshMs: Long = 0L
     private var intervalSec: Int = 2
     private var targetLongSide: Int = 960
     private var lockedSize: Pair<Int, Int>? = null
@@ -93,13 +97,16 @@ class TimelapseService : LifecycleService() {
         }.isSuccess
 
         if (!startedForeground) {
-            lifecycleScope.launch { fallbackToScreenMode() }
             stopSelf()
             return START_NOT_STICKY
         }
 
         isRunning = true
         currentSessionId = sessionId
+        lastSavedAtMs = 0L
+        lastPersistedHeartbeatMs = 0L
+        lastCaptureAlarmRefreshMs = 0L
+        pauseReason = TimelapsePauseReason.NONE
         val dir = File(filesDir, "timelapse/$sessionId").apply { mkdirs() }
         sessionDir = dir
         val existingMeta = decodeTimelapseMeta(runCatching { File(dir, "meta.json").readText() }.getOrNull())
@@ -128,6 +135,12 @@ class TimelapseService : LifecycleService() {
             val settings = runCatching { AppContainer.settingsStore.settings.first() }.getOrNull()
             intervalSec = settings?.timelapseIntervalSec ?: 2
             targetLongSide = settings?.timelapseFrameSize ?: 960
+            AppContainer.monitorCoordinator.onStandCaptureStarted(
+                sessionId = sessionId,
+                useFront = useFront,
+                nowMillis = System.currentTimeMillis(),
+            )
+            updateNotification(pauseReason)
             bindCameraAnalysis(useFront)
         }
 
@@ -137,7 +150,6 @@ class TimelapseService : LifecycleService() {
     private fun bindCameraAnalysis(useFront: Boolean) {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             AppLog.log("E", TIMELAPSE_TAG, LOG_CAMERA_UNAVAILABLE)
-            lifecycleScope.launch { fallbackToScreenMode() }
             stopSelf()
             return
         }
@@ -181,7 +193,6 @@ class TimelapseService : LifecycleService() {
                     AppLog.log("I", TIMELAPSE_TAG, "timelapse camera bound front=$useFront interval=${intervalSec}s size=$targetLongSide")
                 } catch (err: Exception) {
                     AppLog.log("E", TIMELAPSE_TAG, "$LOG_CAMERA_UNAVAILABLE ${err.javaClass.simpleName}: ${err.message}")
-                    lifecycleScope.launch { fallbackToScreenMode() }
                     stopSelf()
                 }
             },
@@ -192,7 +203,8 @@ class TimelapseService : LifecycleService() {
     private fun handleFrame(imageProxy: androidx.camera.core.ImageProxy) {
         if (stopCleanly) return
         val now = System.currentTimeMillis()
-        if (testEndsAtMs > 0L && now >= testEndsAtMs) {
+        val sessionNow = AppContainer.sessionRepository.session.value
+        if (testEndsAtMs > 0L && now >= testEndsAtMs && sessionNow.state != SessionState.MONITORING) {
             stopCleanly = true
             flushMeta(finished = false)
             val sid = currentSessionId
@@ -207,24 +219,33 @@ class TimelapseService : LifecycleService() {
         }
 
         val freeMb = readFreeStorageMb()
-        if (shouldStopForLowStorage(freeMb)) {
-            stopCleanly = true
-            AppLog.log("E", TIMELAPSE_TAG, LOG_STORAGE_LOW)
-            flushMeta(finished = false)
-            TimelapseRuntime.markLowStorageStopped()
-            lifecycleScope.launch(Dispatchers.Main) {
-                AppContainer.sessionRepository.apply(SessionEvent.SetMonitorMode(MonitorMode.SCREEN))
-                stopSelf()
+        val nextPause = if (shouldStopForLowStorage(freeMb)) {
+            if (pauseReason != TimelapsePauseReason.LOW_STORAGE) {
+                AppLog.log("E", TIMELAPSE_TAG, LOG_STORAGE_LOW)
+                flushMeta(finished = false)
             }
-            return
+            TimelapsePauseReason.LOW_STORAGE
+        } else {
+            val (tempC, batteryPct, charging) = readBatterySnapshot()
+            evaluateTimelapseGuard(
+                if (pauseReason == TimelapsePauseReason.LOW_STORAGE) TimelapsePauseReason.NONE else pauseReason,
+                tempC,
+                batteryPct,
+                charging,
+            )
         }
-
-        val (tempC, batteryPct, charging) = readBatterySnapshot()
-        val nextPause = evaluateTimelapseGuard(pauseReason, tempC, batteryPct, charging)
         if (nextPause != pauseReason) {
             pauseReason = nextPause
             TimelapseRuntime.updatePauseReason(nextPause)
             updateNotification(nextPause)
+            val isPaused = nextPause != TimelapsePauseReason.NONE
+            lifecycleScope.launch(Dispatchers.IO) {
+                AppContainer.monitorCoordinator.onStandPauseChanged(paused = isPaused, nowMillis = now)
+            }
+            if (!isPaused) {
+                lastPersistedHeartbeatMs = now
+                lastCaptureAlarmRefreshMs = now
+            }
         }
         if (nextPause != TimelapsePauseReason.NONE) return
         if (!shouldAcceptFrame(lastSavedAtMs, now, intervalSec)) return
@@ -253,6 +274,20 @@ class TimelapseService : LifecycleService() {
         if (shouldFlushMeta(frameCount)) {
             flushMeta(finished = false)
         }
+        if (lastPersistedHeartbeatMs == 0L || (now - lastPersistedHeartbeatMs) >= HEARTBEAT_PERSIST_INTERVAL_MS) {
+            lastPersistedHeartbeatMs = now
+            val refreshAlarm = lastCaptureAlarmRefreshMs == 0L ||
+                (now - lastCaptureAlarmRefreshMs) >= CAPTURE_ALARM_REFRESH_INTERVAL_MS
+            if (refreshAlarm) {
+                lastCaptureAlarmRefreshMs = now
+            }
+            lifecycleScope.launch(Dispatchers.IO) {
+                AppContainer.monitorCoordinator.onStandFrameSaved(
+                    nowMillis = now,
+                    scheduleAlarm = refreshAlarm,
+                )
+            }
+        }
     }
 
     private fun flushMeta(finished: Boolean) {
@@ -269,11 +304,6 @@ class TimelapseService : LifecycleService() {
         runCatching {
             File(dir, "meta.json").writeText(encodeTimelapseMeta(meta))
         }
-    }
-
-    private suspend fun fallbackToScreenMode() {
-        TimelapseRuntime.markCameraFallbackVisible(true)
-        AppContainer.sessionRepository.apply(SessionEvent.SetMonitorMode(MonitorMode.SCREEN))
     }
 
     private fun readFreeStorageMb(): Long = runCatching {
@@ -313,10 +343,22 @@ class TimelapseService : LifecycleService() {
     }
 
     private fun buildStatusNotification(reason: TimelapsePauseReason): Notification {
-        val textRes = when (reason) {
-            TimelapsePauseReason.NONE -> R.string.timelapse_notif_recording
-            TimelapsePauseReason.HOT -> R.string.timelapse_notif_paused_hot
-            TimelapsePauseReason.LOW_BATTERY -> R.string.timelapse_notif_paused_battery
+        val contentText = when (reason) {
+            TimelapsePauseReason.NONE -> {
+                val endsAt = if (testEndsAtMs > 0L) {
+                    testEndsAtMs
+                } else {
+                    AppContainer.sessionRepository.session.value.monitorEndsAt
+                }.let { if (it > 0L) it else System.currentTimeMillis() + 30 * 60_000L }
+                val is24Hour = DateFormat.is24HourFormat(this)
+                getString(
+                    R.string.timelapse_notif_recording,
+                    formatTimelapseEndClock(endsAt, is24Hour = is24Hour),
+                )
+            }
+            TimelapsePauseReason.HOT -> getString(R.string.timelapse_notif_paused_hot)
+            TimelapsePauseReason.LOW_BATTERY -> getString(R.string.timelapse_notif_paused_battery)
+            TimelapsePauseReason.LOW_STORAGE -> getString(R.string.timelapse_notif_paused_storage)
         }
         val openIntent = Intent(this, MainActivity::class.java).apply {
             putExtra(EXTRA_OPEN_STUDY_STAND, true)
@@ -331,7 +373,7 @@ class TimelapseService : LifecycleService() {
         return NotificationCompat.Builder(this, TIMELAPSE_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_alarm)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(textRes))
+            .setContentText(contentText)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
             .setSilent(true)

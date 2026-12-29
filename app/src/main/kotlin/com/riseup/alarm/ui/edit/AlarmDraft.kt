@@ -46,6 +46,7 @@ data class AlarmDraft(
     val wakeUpCheckEnabled: Boolean = false,
     val wakeUpCheckWaitMin: Int = 5,
     val timelapseEnabled: Boolean = false,
+    val timelapseMinutes: Int = AppConfig.TL_MIN_DEFAULT,
 ) {
     fun toAlarm(createdAtFallback: Long): Alarm = Alarm(
         id = id,
@@ -76,6 +77,7 @@ data class AlarmDraft(
         wakeUpCheckEnabled = wakeUpCheckEnabled,
         wakeUpCheckWaitMin = wakeUpCheckWaitMin,
         timelapseEnabled = timelapseEnabled,
+        timelapseMinutes = timelapseMinutes,
     )
 }
 
@@ -127,6 +129,7 @@ fun Alarm.toDraft(): AlarmDraft = AlarmDraft(
     wakeUpCheckEnabled = wakeUpCheckEnabled,
     wakeUpCheckWaitMin = wakeUpCheckWaitMin,
     timelapseEnabled = timelapseEnabled,
+    timelapseMinutes = timelapseMinutes,
 )
 
 private val draftJsonCodec = Json {

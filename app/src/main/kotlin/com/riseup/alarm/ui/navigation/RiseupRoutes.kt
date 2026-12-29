@@ -27,6 +27,7 @@ object RiseupRoutes {
     const val TIMELAPSE_SETUP = "timelapse_setup"
     const val STUDY_STAND = "study_stand"
     const val TIMELAPSE_ENCODE = "timelapse_encode"
+    const val TIMELAPSE_EMERGENCY_EXIT = "timelapse_emergency_exit"
 }
 
 @Serializable
@@ -91,6 +92,9 @@ data object StudyStandRoute : NavKey
 
 @Serializable
 data object TimelapseEncodeRoute : NavKey
+
+@Serializable
+data object TimelapseEmergencyExitRoute : NavKey
 
 enum class RiseupTab(
     val route: NavKey,

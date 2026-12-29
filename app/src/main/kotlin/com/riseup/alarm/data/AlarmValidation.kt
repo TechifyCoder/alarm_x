@@ -14,6 +14,7 @@ val SNOOZE_MINUTES_RANGE = 1..30
 val SNOOZE_LIMIT_RANGE = 0..10
 val PRE_RING_LOCK_OPTIONS: List<Int> = listOf(0, 5, 10, 30, 60, 120, 300, 600)
 val WAKE_UP_CHECK_WAIT_OPTIONS: List<Int> = listOf(3, 5, 10)
+val TIMELAPSE_MINUTES_RANGE = AppConfig.TL_MIN_MINUTES..AppConfig.TL_MAX_MINUTES
 
 enum class AlarmValidationError(val code: String, val message: String) {
     E_TIME_RANGE("E_TIME_RANGE", "Time is not valid."),
@@ -32,6 +33,7 @@ enum class AlarmValidationError(val code: String, val message: String) {
     E_SNOOZE_LIMIT_RANGE("E_SNOOZE_LIMIT_RANGE", "Snooze limit must be 0 to 10."),
     E_LOCK_VALUE("E_LOCK_VALUE", "Lock time is not valid."),
     E_WAKE_WAIT("E_WAKE_WAIT", "Wake Up Check wait must be 3, 5 or 10 minutes."),
+    E_TL_RANGE("E_TL_RANGE", "Timelapse must be 30 to 240 minutes."),
 }
 
 fun validateAlarm(alarm: Alarm): AlarmValidationError? {
@@ -96,6 +98,9 @@ fun validateAlarm(alarm: Alarm): AlarmValidationError? {
     }
     if (alarm.wakeUpCheckWaitMin !in WAKE_UP_CHECK_WAIT_OPTIONS) {
         return AlarmValidationError.E_WAKE_WAIT
+    }
+    if (alarm.timelapseMinutes !in TIMELAPSE_MINUTES_RANGE) {
+        return AlarmValidationError.E_TL_RANGE
     }
 
     return null

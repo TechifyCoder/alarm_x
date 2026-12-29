@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.riseup.alarm.AppConfig
 import com.riseup.alarm.R
 import com.riseup.alarm.data.AUTO_DISMISS_MIN_RANGE
 import com.riseup.alarm.data.EXTRA_LOUD_AFTER_SEC_RANGE
@@ -40,6 +41,7 @@ import com.riseup.alarm.data.PRE_RING_LOCK_OPTIONS
 import com.riseup.alarm.data.RAMP_SECONDS_RANGE
 import com.riseup.alarm.data.SNOOZE_LIMIT_RANGE
 import com.riseup.alarm.data.SNOOZE_MINUTES_RANGE
+import com.riseup.alarm.data.TIMELAPSE_MINUTES_RANGE
 import com.riseup.alarm.data.WAKE_UP_CHECK_WAIT_OPTIONS
 import com.riseup.alarm.ui.icons.ChevronRightOutlineIcon
 import com.riseup.alarm.ui.icons.MinusOutlineIcon
@@ -156,7 +158,11 @@ internal fun AdvancedAlarmSection(
         HorizontalDivider(thickness = 1.dp, color = colors.outline)
         SettingRow(
             title = stringResource(R.string.adv_timelapse_title),
-            value = if (draft.timelapseEnabled) onText else offText,
+            value = if (draft.timelapseEnabled) {
+                stringResource(R.string.adv_on_minutes, draft.timelapseMinutes)
+            } else {
+                offText
+            },
             onClick = { onOpenSheet(AdvancedSheetKeys.TIMELAPSE) },
             enabled = enabled,
         )
@@ -404,6 +410,18 @@ internal fun AdvancedSettingBottomSheet(
                         label = stringResource(R.string.adv_timelapse_title),
                         checked = draft.timelapseEnabled,
                         onCheckedChange = viewModel::setTimelapseEnabled,
+                    )
+                    SheetStepperRow(
+                        label = stringResource(R.string.adv_timelapse_length_label),
+                        valueText = stringResource(R.string.adv_minutes_value, draft.timelapseMinutes),
+                        canDecrease = draft.timelapseMinutes > TIMELAPSE_MINUTES_RANGE.first,
+                        canIncrease = draft.timelapseMinutes < TIMELAPSE_MINUTES_RANGE.last,
+                        onDecrease = {
+                            viewModel.setTimelapseMinutes(draft.timelapseMinutes - AppConfig.TL_STEP_MINUTES)
+                        },
+                        onIncrease = {
+                            viewModel.setTimelapseMinutes(draft.timelapseMinutes + AppConfig.TL_STEP_MINUTES)
+                        },
                     )
                 }
             }

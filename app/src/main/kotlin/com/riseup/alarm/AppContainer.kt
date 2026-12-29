@@ -155,7 +155,11 @@ object AppContainer {
             RiseupDatabase::class.java,
             RiseupDatabase.DATABASE_NAME,
         )
-            .addMigrations(RiseupDatabase.MIGRATION_1_2, RiseupDatabase.MIGRATION_2_3)
+            .addMigrations(
+                RiseupDatabase.MIGRATION_1_2,
+                RiseupDatabase.MIGRATION_2_3,
+                RiseupDatabase.MIGRATION_3_4,
+            )
             .build()
         db = database
         alarmRepository = AlarmRepository(database.alarmDao())
@@ -253,7 +257,18 @@ object AppContainer {
             onMonitorEnteredHook = { now, alarmId ->
                 wakeupCheckCoordinator.onMonitorStarted(now, alarmId)
                 val currentSession = sessionRepository.session.value
-                if (currentSession.monitorMode != MonitorMode.STAND) {
+                if (currentSession.monitorMode == MonitorMode.STAND) {
+                    if (!TimelapseRuntime.snapshot.value.isRecording &&
+                        !TimelapseRuntime.snapshot.value.openStudyStandRequested
+                    ) {
+                        val prefs = monitorStateStore.current()
+                        val sid = prefs.savedTimelapseSessionId.ifBlank { "tl_$now" }
+                        TimelapseRuntime.requestOpenStudyStand(
+                            sessionId = sid,
+                            useFrontCamera = prefs.savedTimelapseUseFront,
+                        )
+                    }
+                } else {
                     val alarm = if (alarmId > 0L) alarmRepository.getById(alarmId) else null
                     if (alarm?.timelapseEnabled != true) {
                         TimelapseRuntime.markCameraFallbackVisible(false)
@@ -275,6 +290,10 @@ object AppContainer {
                     }
                 }
             },
+            onStopCapture = {
+                TimelapseService.stopCapture(appContext)
+                TimelapseRuntime.stopSession()
+            },
         )
         val androidTlStartPort = AndroidTimelapseStartAlarmPort(appContext)
         timelapseStartAlarmPort = androidTlStartPort
@@ -288,8 +307,17 @@ object AppContainer {
             startWindowSecProvider = {
                 settingsStore.settings.first().tlStartWindowSec
             },
-            timelapseMinutesProvider = {
-                AppConfig.TL_MIN_DEFAULT
+            alarmTimelapseMinutesProvider = { alarmId ->
+                val overrideMin = monitorStateStore.current().monitorOverrideMin
+                if (overrideMin > 0) {
+                    overrideMin
+                } else {
+                    val alarm = if (alarmId > 0L) alarmRepository.getById(alarmId) else null
+                    (alarm?.timelapseMinutes ?: AppConfig.TL_MIN_DEFAULT).coerceIn(
+                        AppConfig.TL_MIN_MINUTES,
+                        AppConfig.TL_MAX_MINUTES,
+                    )
+                }
             },
             onPostNotification = {
                 TimelapseStartNotifier.showNotification(appContext)

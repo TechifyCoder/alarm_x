@@ -148,6 +148,35 @@ class EmergencyExitExecutor(
     }
 }
 
+suspend fun executeTimelapseEmergencyExit(
+    settingsStore: SettingsStore,
+    sessionRepository: SessionRepository,
+    abortMonitor: suspend () -> Unit,
+    stopCapture: () -> Unit,
+    resolveSessionId: () -> String,
+    hasFramesForSession: (String) -> Boolean,
+    startEncode: (String) -> Unit,
+    monthKey: String = currentEmergencyMonthKey(),
+    logError: (String) -> Unit = { msg -> AppLog.log("E", EMERGENCY_TAG, msg) },
+): String? {
+    val executor = EmergencyExitExecutor(
+        settingsStore = settingsStore,
+        sessionRepository = sessionRepository,
+        logError = logError,
+    )
+    if (!executor.completeEmergencyExit(monthKey = monthKey)) {
+        return null
+    }
+    abortMonitor()
+    val sid = resolveSessionId()
+    stopCapture()
+    if (sid.isNotBlank() && hasFramesForSession(sid)) {
+        startEncode(sid)
+        return sid
+    }
+    return ""
+}
+
 fun emergencyDialActionAndUri(): Pair<String, String> =
     Intent.ACTION_DIAL to EMERGENCY_NUMBER_URI
 

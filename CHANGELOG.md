@@ -2,6 +2,22 @@
 
 All notable changes to Riseup are documented here and kept in sync with `app/src/main/assets/version_history.json`. See [docs/RELEASE_NOTES_RULE.md](docs/RELEASE_NOTES_RULE.md).
 
+## [0.3.4] - 2026-12-29
+### Added
+- [verified] Added Alarm.timelapseMinutes (default 30, 30 to 240 min), Room MIGRATION_3_4 (DB v4), E_TL_RANGE validation, and Study timelapse step-5 length stepper.
+- [verified] Added 60 s capture-lost watchdog (CaptureLostReceiver, E_CAPTURE_LOST relapse returning to STAND at the same monitorEndsAt, paused cleanly during heat/battery/storage pauses).
+- [verified] Added hidden Settings Emergency exit row (visible only during active timelapse) with 60 s hold screen, monthly passes, streak reset, and partial MP4 encoding plus TimelapseAutoStopAndEmergencyTest.
+
+### Changed
+- [verified] Removed Stop timelapse button, low-storage STAND downgrade, and early-stop paths; StudyStandScreen now shows Time left h:mm:ss, This timelapse ends by itself., and consumes Back.
+- [verified] Updated timelapse notification to Recording your study timelapse until h:mm. with no actions and replaced TL_MIN_DEFAULT with alarm.timelapseMinutes at start.
+
+### Fixed
+
+### Known limits
+- [verified] Force stop, uninstall, and hard power-off still end a session and are detected after the fact rather than prevented.
+- [partial] On-device swipe-away camera behavior, exact MonitorEndReceiver/CaptureLostReceiver wakeups, and live partial MP4 muxing require a connected Android phone.
+
 ## [0.3.3] - 2026-12-29
 ### Added
 - [verified] Added AppConfig.TL_PREP_MIN (10), TL_START_WINDOW_SEC (120), TL_MIN_DEFAULT (30), SettingsStore.tlStartWindowSec (60 to 300 s), AlarmValidationError.E_PREP_RANGE_TL, and Settings Start window controls.

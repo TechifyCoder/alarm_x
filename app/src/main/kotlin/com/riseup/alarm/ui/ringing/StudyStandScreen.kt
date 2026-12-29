@@ -6,20 +6,21 @@ import android.content.ContextWrapper
 import android.os.SystemClock
 import android.text.format.DateFormat
 import android.view.WindowManager
-import androidx.compose.foundation.BorderStroke
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -27,7 +28,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,40 +35,40 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
-import com.riseup.alarm.engine.formatMonitorDurationHhMmSs
 import com.riseup.alarm.engine.formatSnoozeWakeTime
+import com.riseup.alarm.engine.formatTimeLeftHms
+import com.riseup.alarm.engine.shouldAutoEndAt
 import com.riseup.alarm.session.AlarmSession
-import com.riseup.alarm.session.MonitorMode
-import com.riseup.alarm.session.SessionEvent
 import com.riseup.alarm.session.SessionState
 import com.riseup.alarm.timelapse.TIMELAPSE_TEST_DURATION_SEC
-import com.riseup.alarm.timelapse.TimelapseEncodeService
 import com.riseup.alarm.timelapse.TimelapsePauseReason
 import com.riseup.alarm.timelapse.TimelapseRuntime
 import com.riseup.alarm.timelapse.TimelapseService
-import com.riseup.alarm.timelapse.scanFrameFiles
-import com.riseup.alarm.timelapse.scanUnfinishedTimelapses
+import com.riseup.alarm.ui.icons.SettingsOutlineIcon
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
-import java.io.File
 import java.time.ZoneId
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @Composable
 fun StudyStandScreen(
     session: AlarmSession,
-    onStopComplete: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    BackHandler {
+        // Consume back; active timelapse ends only at monitorEndsAt, hidden emergency exit, or boot interruption.
+    }
+
     val colors = RiseupThemeTokens.colors
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val snap by TimelapseRuntime.snapshot.collectAsStateWithLifecycle()
     val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
 
@@ -100,7 +100,15 @@ fun StudyStandScreen(
 
     // Camera foreground service starts only from this visible screen.
     LaunchedEffect(snap.sessionId, snap.useFrontCamera, snap.isTestMode) {
-        val sessionId = snap.sessionId.ifBlank { "tl_${System.currentTimeMillis()}" }
+        val sessionId = if (snap.sessionId.isNotBlank()) {
+            snap.sessionId
+        } else if (snap.isTestMode) {
+            "tl_${System.currentTimeMillis()}"
+        } else {
+            AppContainer.monitorStateStore.current().savedTimelapseSessionId.ifBlank {
+                "tl_${System.currentTimeMillis()}"
+            }
+        }
         val duration = if (snap.isTestMode) TIMELAPSE_TEST_DURATION_SEC else 0
         TimelapseRuntime.clearOpenStudyStandRequest()
         TimelapseService.startCapture(
@@ -111,27 +119,40 @@ fun StudyStandScreen(
         )
     }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            nowMillis = System.currentTimeMillis()
-            delay(1_000L)
-        }
-    }
-
     val targetEndsAt = if (snap.isTestMode && snap.testEndsAtMs > 0L) {
         snap.testEndsAtMs
     } else {
         session.monitorEndsAt
     }
+
+    LaunchedEffect(targetEndsAt, session.state, snap.isTestMode) {
+        var autoEndTriggered = false
+        while (true) {
+            val now = System.currentTimeMillis()
+            nowMillis = now
+            if (!snap.isTestMode &&
+                session.state == SessionState.MONITORING &&
+                !autoEndTriggered &&
+                shouldAutoEndAt(targetEndsAt, now)
+            ) {
+                autoEndTriggered = true
+                AppContainer.monitorCoordinator.onMonitorEndFired(targetEndsAt)
+                break
+            }
+            delay(1_000L)
+        }
+    }
+
     val remainingMs = (targetEndsAt - nowMillis).coerceAtLeast(0L)
     val statusTextRes = when {
-        snap.stoppedLowStorage -> R.string.timelapse_storage_blocked
+        snap.pauseReason == TimelapsePauseReason.LOW_STORAGE -> R.string.timelapse_notif_paused_storage
         snap.pauseReason == TimelapsePauseReason.HOT -> R.string.timelapse_notif_paused_hot
         snap.pauseReason == TimelapsePauseReason.LOW_BATTERY -> R.string.timelapse_notif_paused_battery
         else -> R.string.timelapse_stand_recording
     }
+    val settingsContentDesc = stringResource(R.string.nav_settings)
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
@@ -141,68 +162,66 @@ fun StudyStandScreen(
                         brightUntilElapsed = SystemClock.elapsedRealtime() + 10_000L
                     },
                 )
-            }
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = RiseupSpacing.Space24, vertical = RiseupSpacing.Space32),
-        verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space24, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            },
     ) {
-        Text(
-            text = stringResource(statusTextRes),
-            style = MaterialTheme.typography.titleLarge,
-            color = colors.textPrimary,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = formatSnoozeWakeTime(nowMillis, ZoneId.systemDefault(), is24Hour),
-            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
-            color = colors.textMuted,
-            textAlign = TextAlign.Center,
-        )
-        if (targetEndsAt > 0L) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = RiseupSpacing.Space16, vertical = RiseupSpacing.Space16),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            IconButton(
+                onClick = onOpenSettings,
+                modifier = Modifier
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .semantics { contentDescription = settingsContentDesc },
+            ) {
+                SettingsOutlineIcon(tint = colors.textMuted)
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = RiseupSpacing.Space24, vertical = RiseupSpacing.Space32),
+            verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space16, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Text(
-                text = formatMonitorDurationHhMmSs(remainingMs),
-                style = MaterialTheme.typography.displayLarge,
+                text = stringResource(statusTextRes),
+                style = MaterialTheme.typography.titleLarge,
                 color = colors.textPrimary,
                 textAlign = TextAlign.Center,
             )
-        }
-        Text(
-            text = stringResource(R.string.timelapse_stand_frames, snap.frameCount),
-            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
-            color = colors.textMuted,
-            textAlign = TextAlign.Center,
-        )
-        OutlinedButton(
-            onClick = {
-                val sid = snap.sessionId.ifBlank {
-                    scanUnfinishedTimelapses(context.filesDir).firstOrNull()?.sessionId.orEmpty()
-                }
-                val hasFrames = snap.isTestMode || snap.frameCount > 0 ||
-                    (sid.isNotBlank() && scanFrameFiles(File(context.filesDir, "timelapse/$sid")).isNotEmpty())
-                TimelapseService.stopCapture(context)
-                TimelapseRuntime.stopSession()
-                scope.launch {
-                    if (session.state == SessionState.MONITORING) {
-                        AppContainer.sessionRepository.apply(SessionEvent.SetMonitorMode(MonitorMode.SCREEN))
-                    }
-                    if (hasFrames && sid.isNotBlank()) {
-                        TimelapseEncodeService.start(context, sid)
-                    } else {
-                        onStopComplete()
-                    }
-                }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 56.dp),
-            shape = CircleShape,
-            border = BorderStroke(width = 1.dp, color = colors.outline),
-        ) {
             Text(
-                text = stringResource(R.string.timelapse_stand_stop),
+                text = formatSnoozeWakeTime(nowMillis, ZoneId.systemDefault(), is24Hour),
+                style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                color = colors.textMuted,
+                textAlign = TextAlign.Center,
+            )
+            if (targetEndsAt > 0L) {
+                Text(
+                    text = stringResource(
+                        R.string.timelapse_stand_time_left,
+                        formatTimeLeftHms(remainingMs),
+                    ),
+                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                    color = colors.textPrimary,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Text(
+                text = stringResource(R.string.timelapse_stand_auto_end),
                 style = MaterialTheme.typography.bodyLarge,
-                color = colors.textPrimary,
+                color = colors.textMuted,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = stringResource(R.string.timelapse_stand_frames, snap.frameCount),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = colors.textMuted,
+                textAlign = TextAlign.Center,
             )
         }
     }

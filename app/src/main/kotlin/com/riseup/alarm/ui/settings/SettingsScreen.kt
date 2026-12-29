@@ -56,6 +56,7 @@ import com.riseup.alarm.engine.MonitorPrefs
 import com.riseup.alarm.engine.PrepDebugOverrides
 import com.riseup.alarm.engine.RingingDebugOverrides
 import com.riseup.alarm.engine.WakeWaitDebugOverrides
+import com.riseup.alarm.engine.isTimelapseSessionActive
 import com.riseup.alarm.engine.SCREEN_OFF_LIMIT_MAX
 import com.riseup.alarm.engine.SCREEN_OFF_LIMIT_MIN
 import com.riseup.alarm.engine.STUDY_SESSION_LENGTH_OPTIONS
@@ -84,6 +85,7 @@ fun SettingsScreen(
     onOpenSensorLab: () -> Unit = {},
     onOpenReliability: () -> Unit = {},
     onOpenTimelapseTest: () -> Unit = {},
+    onOpenTimelapseEmergencyExit: () -> Unit = {},
 ) {
     val colors = RiseupThemeTokens.colors
     val context = LocalContext.current
@@ -101,6 +103,8 @@ fun SettingsScreen(
     val monitorPrefs by AppContainer.monitorStateStore.prefs.collectAsStateWithLifecycle(
         initialValue = MonitorPrefs(),
     )
+    val session by AppContainer.sessionRepository.session.collectAsStateWithLifecycle()
+    val timelapseExitVisible = isTimelapseSessionActive(session)
     val heightScope = rememberCoroutineScope()
 
     Column(
@@ -115,6 +119,33 @@ fun SettingsScreen(
             style = MaterialTheme.typography.titleLarge,
             color = colors.textPrimary,
         )
+        if (timelapseExitVisible) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = colors.surface,
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(width = 1.dp, color = colors.danger),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable(onClick = onOpenTimelapseEmergencyExit)
+                        .padding(RiseupSpacing.Space16),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.emergency_exit_title),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.textPrimary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ChevronRightOutlineIcon(tint = colors.danger)
+                }
+            }
+        }
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = colors.surface,

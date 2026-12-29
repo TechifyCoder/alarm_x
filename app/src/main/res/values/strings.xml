@@ -305,6 +305,8 @@
     <string name="emergency_hold_seconds">%1$d / %2$d s</string>
     <string name="emergency_call_number">Call emergency number</string>
     <string name="settings_emergency_passes_label">Emergency passes per month</string>
+    <string name="tl_emergency_hold_prompt">Hold for 60 seconds to exit.</string>
+    <string name="tl_emergency_passes_body">Hold for 60 seconds to exit. This uses 1 of your %1$d emergency passes this month (%2$d left).</string>
     <string name="title_missions_done">Missions complete</string>
     <string name="title_prep">Prep time</string>
     <string name="missions_done_title">You are up.</string>
@@ -464,7 +466,8 @@
     <string name="adv_wake_wait_label">Wait time</string>
 
     <string name="adv_timelapse_title">Study timelapse</string>
-    <string name="adv_timelapse_helper">Records a timelapse while you study. Needs camera.</string>
+    <string name="adv_timelapse_helper">At least 30 minutes. You cannot stop it early.</string>
+    <string name="adv_timelapse_length_label">Timelapse length</string>
 
     <string name="error_extra_loud_range">Extra loud time must be 20 to 120 seconds.</string>
     <string name="error_ramp_range">Volume ramp must be 15 to 600 seconds.</string>
@@ -475,6 +478,7 @@
     <string name="error_snooze_limit_range">Snooze limit must be 0 to 10.</string>
     <string name="error_lock_value">Lock time is not valid.</string>
     <string name="error_wake_wait">Wake Up Check wait must be 3, 5 or 10 minutes.</string>
+    <string name="error_tl_range">Timelapse must be 30 to 240 minutes.</string>
 
     <string name="notification_auto_dismiss_body">Alarm stopped. You did not wake up on time.</string>
     <string name="developer_fire_test_now_full">Fire test alarm now (full flow)</string>
@@ -523,9 +527,10 @@
     <string name="wake_check_time_up">Time is up.</string>
 
     <string name="notification_channel_timelapse">Study timelapse</string>
-    <string name="timelapse_notif_recording">Recording your study timelapse</string>
+    <string name="timelapse_notif_recording">Recording your study timelapse until %1$s.</string>
     <string name="timelapse_notif_paused_hot">Timelapse paused. Phone is hot.</string>
     <string name="timelapse_notif_paused_battery">Timelapse paused. Battery is low.</string>
+    <string name="timelapse_notif_paused_storage">Timelapse paused. Storage is low.</string>
     <string name="timelapse_notif_stopped_resume">Timelapse stopped. Tap to resume.</string>
     <string name="timelapse_camera_fallback">Camera is off. Using screen checks.</string>
     <string name="timelapse_setup_title">Study timelapse setup</string>
@@ -536,8 +541,9 @@
     <string name="timelapse_storage_blocked">Not enough storage. Free up 300 MB.</string>
     <string name="timelapse_start_button">Start timelapse</string>
     <string name="timelapse_stand_recording">Recording timelapse</string>
+    <string name="timelapse_stand_time_left">Time left %1$s</string>
+    <string name="timelapse_stand_auto_end">This timelapse ends by itself.</string>
     <string name="timelapse_stand_frames">Frames: %1$d</string>
-    <string name="timelapse_stand_stop">Stop timelapse</string>
     <string name="timelapse_camera_permission_needed">Camera permission is needed for timelapse.</string>
     <string name="settings_timelapse_interval_label">Timelapse interval (s)</string>
     <string name="settings_timelapse_frame_size_label">Frame size</string>

@@ -513,6 +513,7 @@ private fun localizedValidationError(error: AlarmValidationError): String = stri
         AlarmValidationError.E_SNOOZE_LIMIT_RANGE -> R.string.error_snooze_limit_range
         AlarmValidationError.E_LOCK_VALUE -> R.string.error_lock_value
         AlarmValidationError.E_WAKE_WAIT -> R.string.error_wake_wait
+        AlarmValidationError.E_TL_RANGE -> R.string.error_tl_range
     },
 )
 
