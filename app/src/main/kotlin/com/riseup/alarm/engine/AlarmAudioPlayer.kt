@@ -54,12 +54,16 @@ class AlarmAudioPlayer(
     private var rampJob: Job? = null
     private var vibrator: Vibrator? = null
 
-    fun start(alarm: Alarm, initialMode: AudioMode = AudioMode.NORMAL) {
+    fun start(
+        alarm: Alarm,
+        initialMode: AudioMode = AudioMode.NORMAL,
+        initialMuted: Boolean = false,
+    ) {
         synchronized(lock) {
             if (isStarted) return
             isStarted = true
             isPaused = false
-            isMuted = false
+            isMuted = initialMuted
             duckFactor = 1.0f
             currentMode = initialMode
             currentAlarm = alarm
@@ -79,7 +83,9 @@ class AlarmAudioPlayer(
             rampVolume = alarm.rampVolume,
             rampSeconds = alarm.rampSeconds,
         )
-        val candidates = buildSourceCandidates(alarm.ringtoneUri, initialVolume)
+        synchronized(lock) { lastVolumeLevel = initialVolume }
+        val startOutputVolume = if (initialMuted) 0f else initialVolume
+        val candidates = buildSourceCandidates(alarm.ringtoneUri, startOutputVolume)
         val selected = selectFirstPlayableSource(
             candidates = candidates,
             logInfo = { msg -> AppLog.log("I", AUDIO_TAG, msg) },
@@ -106,7 +112,7 @@ class AlarmAudioPlayer(
 
         startVolumeRamp(alarm.rampVolume, alarm.rampSeconds)
 
-        if (alarm.vibrate) {
+        if (alarm.vibrate && !initialMuted) {
             startVibration(ALARM_VIBRATION_PATTERN)
         }
     }
@@ -206,7 +212,7 @@ class AlarmAudioPlayer(
             lastVolumeLevel = RAMP_END_VOLUME
             if (isMuted) 0f else RAMP_END_VOLUME * duckFactor
         }
-        val paused = synchronized(lock) { isPaused }
+        val (paused, muted) = synchronized(lock) { isPaused to isMuted }
         val sirenTrack = runCatching { createSirenAudioTrack(effectiveVol) }
             .onFailure { error -> AppLog.log("E", AUDIO_TAG, "E_SIREN_CREATE ${error.javaClass.simpleName}") }
             .getOrNull()
@@ -217,7 +223,7 @@ class AlarmAudioPlayer(
                     .onFailure { error -> AppLog.log("E", AUDIO_TAG, "E_SIREN_START ${error.javaClass.simpleName}") }
             }
         }
-        if (alarm.vibrate && !paused) {
+        if (alarm.vibrate && !paused && !muted) {
             startVibration(EXTRA_LOUD_VIBRATION_PATTERN)
         }
     }

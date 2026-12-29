@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import com.riseup.alarm.R
 import com.riseup.alarm.data.AUTO_DISMISS_MIN_RANGE
 import com.riseup.alarm.data.EXTRA_LOUD_AFTER_SEC_RANGE
-import com.riseup.alarm.data.MAX_MUTE_COUNT_RANGE
 import com.riseup.alarm.data.MISSION_TIMEOUT_SEC_RANGE
 import com.riseup.alarm.data.PRE_RING_LOCK_OPTIONS
 import com.riseup.alarm.data.RAMP_SECONDS_RANGE
@@ -120,18 +119,6 @@ internal fun AdvancedAlarmSection(
             title = stringResource(R.string.adv_mission_timeout_title),
             value = stringResource(R.string.adv_seconds_value, draft.missionTimeoutSec),
             onClick = { onOpenSheet(AdvancedSheetKeys.MISSION_TIMEOUT) },
-            enabled = enabled,
-        )
-        HorizontalDivider(thickness = 1.dp, color = colors.outline)
-        SettingRow(
-            title = stringResource(R.string.adv_mute_mission_title),
-            value = if (draft.muteDuringMission) {
-                val limitText = if (draft.maxMuteCount == 0) unlimitedText else draft.maxMuteCount.toString()
-                stringResource(R.string.adv_on_limit, limitText)
-            } else {
-                offText
-            },
-            onClick = { onOpenSheet(AdvancedSheetKeys.MUTE_MISSION) },
             enabled = enabled,
         )
 
@@ -232,7 +219,7 @@ internal fun AdvancedSettingBottomSheet(
     viewModel: EditAlarmViewModel,
     onDismiss: () -> Unit,
 ) {
-    if (sheetKey == null) return
+    if (sheetKey == null || sheetKey == AdvancedSheetKeys.MUTE_MISSION) return
     val colors = RiseupThemeTokens.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -329,29 +316,6 @@ internal fun AdvancedSettingBottomSheet(
                         canIncrease = draft.missionTimeoutSec < MISSION_TIMEOUT_SEC_RANGE.last,
                         onDecrease = { viewModel.setMissionTimeoutSec(draft.missionTimeoutSec - 10) },
                         onIncrease = { viewModel.setMissionTimeoutSec(draft.missionTimeoutSec + 10) },
-                    )
-                }
-                AdvancedSheetKeys.MUTE_MISSION -> {
-                    SheetHeader(
-                        title = stringResource(R.string.adv_mute_mission_title),
-                        helper = stringResource(R.string.adv_mute_mission_helper),
-                    )
-                    SheetSwitchRow(
-                        label = stringResource(R.string.adv_mute_mission_title),
-                        checked = draft.muteDuringMission,
-                        onCheckedChange = viewModel::setMuteDuringMission,
-                    )
-                    SheetStepperRow(
-                        label = stringResource(R.string.adv_max_mutes_label),
-                        valueText = if (draft.maxMuteCount == 0) {
-                            stringResource(R.string.adv_unlimited)
-                        } else {
-                            draft.maxMuteCount.toString()
-                        },
-                        canDecrease = draft.maxMuteCount > MAX_MUTE_COUNT_RANGE.first,
-                        canIncrease = draft.maxMuteCount < MAX_MUTE_COUNT_RANGE.last,
-                        onDecrease = { viewModel.setMaxMuteCount(draft.maxMuteCount - 1) },
-                        onIncrease = { viewModel.setMaxMuteCount(draft.maxMuteCount + 1) },
                     )
                 }
                 AdvancedSheetKeys.SNOOZE -> {

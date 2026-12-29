@@ -28,7 +28,8 @@ object MissionTimeoutScheduler {
                 AppLog.log("W", TIMEOUT_TAG, ERROR_MISSION_TIMEOUT_ALARM)
                 false
             } else {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, deadlineMs, pending)
+                // Schedule 1 ms past deadlineMs because now <= deadlineMs is still inside the pause window.
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, deadlineMs + 1L, pending)
                 true
             }
         } catch (err: SecurityException) {

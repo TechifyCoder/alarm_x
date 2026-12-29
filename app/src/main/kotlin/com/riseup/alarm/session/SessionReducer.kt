@@ -18,6 +18,7 @@ sealed interface SessionEvent {
     data object StartMission : SessionEvent
     data class StartMissionAt(val now: Long, val usedMute: Boolean = false) : SessionEvent
     data class MissionProgress(val json: String, val now: Long = 0L) : SessionEvent
+    data class MissionTouch(val now: Long) : SessionEvent
     data class MissionDone(val isLast: Boolean, val now: Long = 0L) : SessionEvent
     data class MissionTimeoutReset(val now: Long) : SessionEvent
     data class StartPrep(val prepEndsAt: Long) : SessionEvent
@@ -46,6 +47,7 @@ sealed interface SessionEvent {
             StartMission -> "StartMission"
             is StartMissionAt -> "StartMission"
             is MissionProgress -> "MissionProgress"
+            is MissionTouch -> "MissionTouch"
             is MissionDone -> "MissionDone"
             is MissionTimeoutReset -> "MissionTimeoutReset"
             is StartPrep -> "StartPrep"
@@ -140,7 +142,22 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
                     current.copy(
                         state = SessionState.MISSION,
                         missionProgressJson = event.json,
-                        missionLastProgressAt = if (event.now > 0L) event.now else current.missionLastProgressAt,
+                        missionLastProgressAt = if (event.now > 0L) {
+                            maxOf(current.missionLastProgressAt, event.now)
+                        } else {
+                            current.missionLastProgressAt
+                        },
+                    ),
+                )
+            } else {
+                SessionReduction.Rejected(ERROR_ILLEGAL_TRANSITION)
+            }
+
+        is SessionEvent.MissionTouch ->
+            if (state == SessionState.MISSION) {
+                SessionReduction.Ok(
+                    current.copy(
+                        missionLastProgressAt = maxOf(current.missionLastProgressAt, event.now),
                     ),
                 )
             } else {
@@ -177,8 +194,6 @@ fun reduce(session: AlarmSession?, event: SessionEvent): SessionReduction {
                 SessionReduction.Ok(
                     current.copy(
                         state = SessionState.MISSION,
-                        missionProgressJson = "",
-                        missionLastProgressAt = event.now,
                     ),
                 )
             } else {

@@ -2,6 +2,23 @@
 
 All notable changes to Riseup are documented here and kept in sync with `app/src/main/assets/version_history.json`. See [docs/RELEASE_NOTES_RULE.md](docs/RELEASE_NOTES_RULE.md).
 
+## [0.3.2] - 2026-12-29
+### Added
+- [verified] Added MissionSoundTimerEngine, SessionEvent.MissionTouch, and MissionActivityClock.touchEvents for immediate re-pausing and 5 s throttled touch persistence.
+- [verified] Added MISSION_TIMEOUT_SOUND and SOUND_PAUSED_AGAIN logging plus absolute-deadline countdown text in MissionHostScreen.
+- [verified] Added MissionSoundPauseRuleTest covering 39.999/40.000/40.001 s boundaries, 10-minute tap streaks, kept Maths progress, Squats/Running touch keeping sound paused, 20/120 s limits, and 30 s/50 s process-kill restarts.
+
+### Changed
+- [verified] Changed StartMission to always pause alarm sound and vibration immediately and made the pause window inclusive up to now <= deadline.
+- [verified] Changed mission timeout handling so sound returns in the current mode (NORMAL or EXTRA_LOUD) with 600 ms vibration while keeping all mission progress intact.
+- [verified] Hid Mute during mission and Max mutes from Edit Alarm Advanced settings (keeping DB columns ignored) and updated Mission time limit helper text.
+
+### Fixed
+
+### Known limits
+- [verified] Any mission tap, step, or squat counts as activity and does not prove the user is awake.
+- [partial] On-device lock-screen timing, MissionTimeoutReceiver wakeups, and live speaker audio behavior require a connected Android phone.
+
 ## [0.2.11] - 2026-12-21
 ### Added
 - [verified] Added AlarmSession.timelapseUri, SessionEvent.SetTimelapseUri, and SettingsStore.keepOriginalFrames (default false).

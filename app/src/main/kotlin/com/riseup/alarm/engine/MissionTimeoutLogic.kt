@@ -2,8 +2,12 @@ package com.riseup.alarm.engine
 
 import com.riseup.alarm.data.MISSION_TIMEOUT_SEC_RANGE
 import com.riseup.alarm.session.RingReason
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 const val DEFAULT_MISSION_TIMEOUT_SEC = 40
@@ -12,6 +16,9 @@ const val MISSION_TIMEOUT_DANGER_THRESHOLD_MS = 10_000L
 const val MISSION_TIMEOUT_CHECK_INTERVAL_MS = 1_000L
 const val MISSION_TIMEOUT_REQUEST_CODE = 2003
 const val LOG_MISSION_TIMEOUT = "MISSION_TIMEOUT"
+const val LOG_MISSION_TIMEOUT_SOUND = "MISSION_TIMEOUT_SOUND"
+const val LOG_SOUND_PAUSED_AGAIN = "SOUND_PAUSED_AGAIN"
+const val TOUCH_PERSIST_INTERVAL_MS = 5_000L
 const val EXTRA_MISSION_TIMEOUT_DEADLINE = "mission_timeout_deadline"
 
 /**
@@ -23,9 +30,17 @@ object MissionActivityClock {
     var lastTouchMillis: Long = 0L
         private set
 
+    private val _touchEvents = MutableSharedFlow<Long>(
+        replay = 0,
+        extraBufferCapacity = 32,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    val touchEvents: SharedFlow<Long> = _touchEvents.asSharedFlow()
+
     fun touch(nowMillis: Long = System.currentTimeMillis()) {
         if (nowMillis > lastTouchMillis) {
             lastTouchMillis = nowMillis
+            _touchEvents.tryEmit(nowMillis)
         }
     }
 
@@ -107,16 +122,32 @@ fun computeMissionDeadlineMs(
 }
 
 fun isMissionTimedOut(nowMs: Long, deadlineMs: Long): Boolean =
-    deadlineMs > 0L && nowMs >= deadlineMs
+    deadlineMs > 0L && nowMs > deadlineMs
+
+fun isWithinMissionPauseWindow(nowMs: Long, deadlineMs: Long): Boolean =
+    deadlineMs > 0L && nowMs <= deadlineMs
+
+fun computeRemainingPauseSeconds(
+    nowMillis: Long,
+    deadlineMs: Long,
+    fallbackDurationMs: Long = DEFAULT_MISSION_TIMEOUT_SEC * 1_000L,
+): Int {
+    if (deadlineMs <= 0L) {
+        return (fallbackDurationMs / 1_000L).toInt().coerceAtLeast(0)
+    }
+    val remainingMs = (deadlineMs - nowMillis).coerceAtLeast(0L)
+    if (remainingMs == 0L) return 0
+    return ((remainingMs + 999L) / 1_000L).toInt()
+}
 
 fun shouldMuteOnMissionStart(
-    muteDuringMission: Boolean,
-    maxMuteCount: Int,
-    currentMuteCount: Int,
-): Boolean = muteDuringMission && (maxMuteCount == 0 || currentMuteCount < maxMuteCount)
+    @Suppress("UNUSED_PARAMETER") muteDuringMission: Boolean,
+    @Suppress("UNUSED_PARAMETER") maxMuteCount: Int,
+    @Suppress("UNUSED_PARAMETER") currentMuteCount: Int,
+): Boolean = true
 
 fun isMuteLimitExhausted(
-    muteDuringMission: Boolean,
-    maxMuteCount: Int,
-    currentMuteCount: Int,
-): Boolean = muteDuringMission && maxMuteCount > 0 && currentMuteCount >= maxMuteCount
+    @Suppress("UNUSED_PARAMETER") muteDuringMission: Boolean,
+    @Suppress("UNUSED_PARAMETER") maxMuteCount: Int,
+    @Suppress("UNUSED_PARAMETER") currentMuteCount: Int,
+): Boolean = false

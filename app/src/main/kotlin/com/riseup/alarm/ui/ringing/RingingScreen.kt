@@ -54,7 +54,6 @@ import com.riseup.alarm.engine.TEST_ALARM_ID
 import com.riseup.alarm.engine.canSnooze
 import com.riseup.alarm.engine.missionCounterIndices
 import com.riseup.alarm.engine.remainingSnoozes
-import com.riseup.alarm.engine.shouldMuteOnMissionStart
 import com.riseup.alarm.engine.MissionActivityClock
 import com.riseup.alarm.session.AlarmSession
 import com.riseup.alarm.session.RingReason
@@ -262,21 +261,9 @@ fun RingingScreen(
                         starting = true
                         scope.launch {
                             val now = System.currentTimeMillis()
-                            val alarm = if (session.alarmId > 0L) {
-                                withContext(Dispatchers.IO) {
-                                    AppContainer.alarmRepository.getById(session.alarmId)
-                                }
-                            } else {
-                                null
-                            }
-                            val useMute = alarm != null && shouldMuteOnMissionStart(
-                                muteDuringMission = alarm.muteDuringMission,
-                                maxMuteCount = alarm.maxMuteCount,
-                                currentMuteCount = session.muteCount,
-                            )
                             MissionActivityClock.touch(now)
                             AppContainer.sessionRepository.apply(
-                                SessionEvent.StartMissionAt(now = now, usedMute = useMute),
+                                SessionEvent.StartMissionAt(now = now, usedMute = true),
                             )
                             starting = false
                         }

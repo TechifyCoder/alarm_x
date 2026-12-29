@@ -118,8 +118,10 @@ class MissionHostViewModel(
         completedIndex = current.missionIndex
         val isLast = current.missionIndex >= current.missions.lastIndex
 
+        val now = System.currentTimeMillis()
+        MissionActivityClock.touch(now)
         val reduction = sessionRepository.apply(
-            SessionEvent.MissionDone(isLast = isLast, now = System.currentTimeMillis()),
+            SessionEvent.MissionDone(isLast = isLast, now = now),
         )
         if (reduction is SessionReduction.Ok && reduction.session.state == SessionState.MISSIONS_DONE) {
             when (reduction.session.ringReason) {

@@ -37,6 +37,7 @@ import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.engine.MISSION_TIMEOUT_DANGER_THRESHOLD_MS
 import com.riseup.alarm.engine.MissionUiBus
+import com.riseup.alarm.engine.computeRemainingPauseSeconds
 import com.riseup.alarm.engine.missionCounterIndices
 import com.riseup.alarm.session.AlarmSession
 import com.riseup.alarm.ui.ringing.EmergencyExitBottomSheet
@@ -70,17 +71,15 @@ fun MissionHostScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val deadlineMs by MissionUiBus.deadlineMs.collectAsStateWithLifecycle()
     val timeoutDurationMs by MissionUiBus.timeoutDurationMs.collectAsStateWithLifecycle()
-    val isMuted by MissionUiBus.isMuted.collectAsStateWithLifecycle()
-    val muteLimitExhausted by MissionUiBus.muteLimitExhausted.collectAsStateWithLifecycle()
     val timeoutMessageVisible by MissionUiBus.timeoutMessageVisible.collectAsStateWithLifecycle()
-    val timeoutGeneration by MissionUiBus.timeoutGeneration.collectAsStateWithLifecycle()
     var showEmergencySheet by remember { mutableStateOf(false) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(deadlineMs) {
+        nowMillis = System.currentTimeMillis()
         while (deadlineMs > 0L) {
-            nowMillis = System.currentTimeMillis()
             delay(250L)
+            nowMillis = System.currentTimeMillis()
         }
     }
 
@@ -145,28 +144,13 @@ fun MissionHostScreen(
                     )
                 }
             }
-            if (isMuted) {
-                Text(
-                    text = stringResource(R.string.mission_sound_paused),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.textMuted,
-                    textAlign = TextAlign.Center,
-                )
-            } else if (muteLimitExhausted) {
-                Text(
-                    text = stringResource(R.string.mission_no_mutes_left),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.danger,
-                    textAlign = TextAlign.Center,
-                )
-            }
             if (timeoutMessageVisible) {
                 Surface(
                     color = colors.danger,
                     shape = MaterialTheme.shapes.small,
                 ) {
                     Text(
-                        text = stringResource(R.string.mission_time_up_restarted),
+                        text = stringResource(R.string.mission_timeout_ringing_again),
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.onAccent,
                         textAlign = TextAlign.Center,
@@ -176,12 +160,24 @@ fun MissionHostScreen(
                         ),
                     )
                 }
+            } else {
+                val remainingSec = computeRemainingPauseSeconds(
+                    nowMillis = nowMillis,
+                    deadlineMs = deadlineMs,
+                    fallbackDurationMs = timeoutDurationMs,
+                )
+                Text(
+                    text = stringResource(R.string.mission_sound_paused_countdown, remainingSec),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.textMuted,
+                    textAlign = TextAlign.Center,
+                )
             }
         }
 
         val currentMission = uiState.currentMission
         if (!uiState.isLoading && currentMission != null) {
-            key(session.alarmId, uiState.missionIndex, timeoutGeneration) {
+            key(session.alarmId, uiState.missionIndex) {
                 val runner = MissionRegistry.runnerFor(currentMission)
                 runner(
                     currentMission,

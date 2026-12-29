@@ -442,7 +442,7 @@
     <string name="adv_ramp_seconds_label">Ramp time (seconds)</string>
 
     <string name="adv_mission_timeout_title">Mission time limit</string>
-    <string name="adv_mission_timeout_helper">If you stop for this long, the mission restarts and the sound returns.</string>
+    <string name="adv_mission_timeout_helper">Sound is paused while you work. If you stop for this long, it rings again.</string>
     <string name="adv_mission_timeout_label">Time limit (seconds)</string>
 
     <string name="adv_mute_mission_title">Mute during mission</string>
@@ -483,6 +483,8 @@
     <string name="mission_time_up_restarted">Time is up. The mission restarted.</string>
     <string name="mission_sound_paused">Sound is paused. Keep going.</string>
     <string name="mission_no_mutes_left">No mutes left. Finish your missions.</string>
+    <string name="mission_sound_paused_countdown">Alarm paused. It rings again in %1$d s if you stop.</string>
+    <string name="mission_timeout_ringing_again">Alarm is ringing again. Keep going.</string>
 
     <string name="notification_channel_snoozed_alarm">Snoozed alarm</string>
     <string name="notification_snoozed_body">Snoozed until %1$s. Tap to open.</string>
