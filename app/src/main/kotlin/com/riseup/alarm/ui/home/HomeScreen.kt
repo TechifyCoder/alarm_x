@@ -63,6 +63,7 @@ import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.data.Alarm
 import com.riseup.alarm.diag.AppLog
+import com.riseup.alarm.missions.PhotoStorage
 import com.riseup.alarm.reliability.ReliabilityLabel
 import com.riseup.alarm.reliability.ReliabilityPrefs
 import com.riseup.alarm.reliability.ReliabilitySnapshot
@@ -83,10 +84,13 @@ import com.riseup.alarm.ui.setup.countRemainingSetupSteps
 import com.riseup.alarm.ui.setup.readSetupWizardSignals
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -206,18 +210,35 @@ fun HomeScreen(
                     activeSnackbarJob?.cancel()
                     snackbarHostState.currentSnackbarData?.dismiss()
                     activeSnackbarJob = launch {
-                        val timerJob = launch {
-                            delay(UNDO_SNACKBAR_DURATION_MS)
-                            snackbarHostState.currentSnackbarData?.dismiss()
-                        }
-                        val result = snackbarHostState.showSnackbar(
-                            message = deletedMessage,
-                            actionLabel = undoLabel,
-                            duration = SnackbarDuration.Indefinite,
-                        )
-                        timerJob.cancel()
-                        if (result == SnackbarResult.ActionPerformed) {
-                            viewModel.undoDelete(event.alarm)
+                        var undone = false
+                        val filesDir = context.filesDir
+                        try {
+                            val timerJob = launch {
+                                delay(UNDO_SNACKBAR_DURATION_MS)
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                            }
+                            val result = snackbarHostState.showSnackbar(
+                                message = deletedMessage,
+                                actionLabel = undoLabel,
+                                duration = SnackbarDuration.Indefinite,
+                            )
+                            timerJob.cancel()
+                            if (result == SnackbarResult.ActionPerformed) {
+                                undone = true
+                                viewModel.undoDelete(event.alarm)
+                            }
+                        } finally {
+                            if (!undone) {
+                                CoroutineScope(NonCancellable + Dispatchers.IO).launch {
+                                    val remaining = runCatching {
+                                        AppContainer.alarmRepository.observeAll().first()
+                                    }.getOrDefault(emptyList())
+                                    PhotoStorage.pruneUnreferencedPhotoFolders(
+                                        filesDir = filesDir,
+                                        referencedPhotoIds = PhotoStorage.collectReferencedPhotoIds(remaining),
+                                    )
+                                }
+                            }
                         }
                     }
                 }

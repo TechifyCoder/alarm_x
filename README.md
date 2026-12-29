@@ -1,6 +1,6 @@
 # Riseup
 
-Android app for Riseup (`com.riseup.alarm`, version `0.3.5`, versionCode `40`), built with Kotlin, Jetpack Compose, Material 3, Navigation 3, Room (KSP, database version `4`), kotlinx-serialization-json, DataStore Preferences, WorkManager (`androidx.work:work-runtime-ktx:2.12.0`), CameraX (`1.7.0`), `lifecycle-service` (`2.10.0`), and ZXing Core (`3.6.0`, Apache-2.0, offline). Alarms now support QR and barcode missions (`MissionConfig.Qr`) storing only a SHA-256 hex hash of the scanned code, scanning at up to 5 frames per second on the Y luminance plane via ZXing `MultiFormatReader`, showing the torch switch when hardware flash is present, vibrating 200 ms with `"That is not the right code."` for 2 s on wrong codes, counting every decoded scan toward the 40 s sound pause timer, falling back to `Maths MEDIUM x3` (`E_MISSION_FALLBACK`) after 3 camera-open failures, and providing a standalone `"Try it"` preview without an alarm.
+Android app for Riseup (`com.riseup.alarm`, version `0.3.6`, versionCode `41`), built with Kotlin, Jetpack Compose, Material 3, Navigation 3, Room (KSP, database version `4`), kotlinx-serialization-json, DataStore Preferences, WorkManager (`androidx.work:work-runtime-ktx:2.12.0`), CameraX (`1.7.0`), `lifecycle-service` (`2.10.0`), and ZXing Core (`3.6.0`, Apache-2.0, offline). Alarms now support a Photo match mission (`MissionConfig.Photo`) using simple offline image math (32 x 32 histogram-equalized grayscale, 64-bit dHash Hamming distance <= 18, and 8 x 8 block Pearson correlation >= 0.70 against two private 320 px reference JPEGs, with dark/blank frame rejection, unlimited retries, 40 s sound-pause tap tracking, 3-try `Maths MEDIUM x3` fallback, and Developer > Photo Lab + `DevConfig` threshold sliders).
 
 ## Rules
 
@@ -10,8 +10,8 @@ Android app for Riseup (`com.riseup.alarm`, version `0.3.5`, versionCode `40`), 
 
 ## HOW TO TEST
 
-a. Print a QR code or show one on another screen. Add the mission and register it.
-b. Fire a test alarm and tap Start task. Expected: camera opens, the alarm is paused.
-c. Scan a different code. Expected: "That is not the right code."
-d. Scan the right code. Expected: the mission completes.
-e. Deny the camera permission and try to add the mission. Expected: blocked with a clear message.
+a. Add the mission, take two photos of your bathroom shelf and save.
+b. Fire a test alarm, tap Start task. Expected: the camera opens, the alarm is paused.
+c. Take a photo of your bed. Expected: fail with a low percent.
+d. Take a photo of the shelf. Expected: pass.
+e. Open Developer > Photo Lab and compare the numbers.

@@ -143,6 +143,23 @@ private val DEV_CONFIG_SLIDERS = listOf(
         formatValue = { it.headingSmoothSteps.toString() },
         applyValue = { cfg, v -> cfg.copy(headingSmoothSteps = v.roundToInt()) },
     ),
+    DevConfigSliderSpec(
+        labelRes = R.string.devcfg_photo_hamming_max,
+        min = DevConfig.PHOTO_HAMMING_MAX_MIN.toFloat(),
+        max = DevConfig.PHOTO_HAMMING_MAX_MAX.toFloat(),
+        steps = DevConfig.PHOTO_HAMMING_MAX_MAX - DevConfig.PHOTO_HAMMING_MAX_MIN - 1,
+        currentValue = { it.photoHammingMax.toFloat() },
+        formatValue = { it.photoHammingMax.toString() },
+        applyValue = { cfg, v -> cfg.copy(photoHammingMax = v.roundToInt()) },
+    ),
+    DevConfigSliderSpec(
+        labelRes = R.string.devcfg_photo_corr_min,
+        min = DevConfig.PHOTO_CORR_MIN_MIN,
+        max = DevConfig.PHOTO_CORR_MIN_MAX,
+        currentValue = { it.photoCorrMin },
+        formatValue = { formatFloat(it.photoCorrMin, 2) },
+        applyValue = { cfg, v -> cfg.copy(photoCorrMin = roundFloat(v, 100)) },
+    ),
 )
 
 private fun roundFloat(value: Float, scale: Int): Float = (value * scale).roundToInt() / scale.toFloat()
@@ -183,6 +200,97 @@ fun DevConfigCard(
                 )
             } else {
                 DEV_CONFIG_SLIDERS.forEach { spec ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space4),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(spec.labelRes),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.textPrimary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = spec.formatValue(config),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colors.textMuted,
+                            )
+                        }
+                        Slider(
+                            value = spec.currentValue(config).coerceIn(spec.min, spec.max),
+                            onValueChange = { raw ->
+                                onChange(spec.applyValue(config, raw).clamped())
+                            },
+                            valueRange = spec.min..spec.max,
+                            steps = spec.steps,
+                            colors = SliderDefaults.colors(
+                                thumbColor = colors.accent,
+                                activeTrackColor = colors.accent,
+                                inactiveTrackColor = colors.outline,
+                                activeTickColor = colors.onAccent,
+                                inactiveTickColor = colors.textMuted,
+                            ),
+                        )
+                    }
+                }
+                OutlinedButton(
+                    onClick = onReset,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 56.dp),
+                    shape = CircleShape,
+                    border = BorderStroke(width = 1.dp, color = colors.outline),
+                ) {
+                    Text(
+                        text = stringResource(R.string.sensor_lab_reset_defaults),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.textPrimary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PhotoThresholdsCard(
+    config: DevConfig?,
+    onChange: (DevConfig) -> Unit,
+    onReset: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = RiseupThemeTokens.colors
+    val photoSpecs = DEV_CONFIG_SLIDERS.takeLast(2)
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = colors.surface,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(width = 1.dp, color = colors.outline),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(RiseupSpacing.Space16),
+            verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space12),
+        ) {
+            Text(
+                text = stringResource(R.string.photo_lab_thresholds_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.textPrimary,
+            )
+            if (config == null) {
+                Text(
+                    text = stringResource(R.string.sensor_lab_loading),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.textMuted,
+                )
+            } else {
+                photoSpecs.forEach { spec ->
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(RiseupSpacing.Space4),

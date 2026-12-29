@@ -46,6 +46,7 @@ import com.riseup.alarm.data.Alarm
 import com.riseup.alarm.data.MissionConfig
 import com.riseup.alarm.data.formatLockUntilTime
 import com.riseup.alarm.ui.icons.MathsOutlineIcon
+import com.riseup.alarm.ui.icons.PhotoOutlineIcon
 import com.riseup.alarm.ui.icons.QrOutlineIcon
 import java.time.ZoneId
 import com.riseup.alarm.ui.icons.RunningOutlineIcon
@@ -243,6 +244,7 @@ internal fun AlarmCard(
                                     is MissionConfig.Squats -> R.string.mission_squats
                                     is MissionConfig.Running -> R.string.mission_running
                                     is MissionConfig.Qr -> R.string.mission_qr
+                                    is MissionConfig.Photo -> R.string.mission_photo
                                 }
                                 val desc = stringResource(descRes)
                                 val iconModifier = Modifier.semantics { contentDescription = desc }
@@ -251,6 +253,7 @@ internal fun AlarmCard(
                                     is MissionConfig.Squats -> SquatsOutlineIcon(tint = iconTint, modifier = iconModifier)
                                     is MissionConfig.Running -> RunningOutlineIcon(tint = iconTint, modifier = iconModifier)
                                     is MissionConfig.Qr -> QrOutlineIcon(tint = iconTint, modifier = iconModifier)
+                                    is MissionConfig.Photo -> PhotoOutlineIcon(tint = iconTint, modifier = iconModifier)
                                 }
                             }
                         }

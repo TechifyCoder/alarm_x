@@ -67,6 +67,7 @@ import com.riseup.alarm.ui.ringing.WakeWaitScreen
 import com.riseup.alarm.ui.ringing.WakeupCheckScreen
 import com.riseup.alarm.ui.screens.OnboardingScreen
 import com.riseup.alarm.ui.settings.DiagnosticsScreen
+import com.riseup.alarm.ui.settings.PhotoLabScreen
 import com.riseup.alarm.ui.settings.ReliabilityScreen
 import com.riseup.alarm.ui.settings.SensorLabScreen
 import com.riseup.alarm.ui.settings.SettingsScreen
@@ -101,6 +102,7 @@ fun RiseupNavigation(
         TimelapseEmergencyExitRoute,
         DiagnosticsRoute,
         SensorLabRoute,
+        PhotoLabRoute,
         ReliabilityRoute,
         ShieldGuideRoute,
     )
@@ -377,6 +379,7 @@ fun RiseupNavigation(
                     SettingsScreen(
                         onOpenDiagnostics = { backStack.add(DiagnosticsRoute) },
                         onOpenSensorLab = { backStack.add(SensorLabRoute) },
+                        onOpenPhotoLab = { backStack.add(PhotoLabRoute) },
                         onOpenReliability = { backStack.add(ReliabilityRoute) },
                         onOpenTimelapseTest = {
                             TimelapseRuntime.beginOneMinuteTest("test_${System.currentTimeMillis()}")
@@ -433,6 +436,15 @@ fun RiseupNavigation(
                 }
                 entry<SensorLabRoute> {
                     SensorLabScreen(
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeLastOrNull()
+                            }
+                        },
+                    )
+                }
+                entry<PhotoLabRoute> {
+                    PhotoLabScreen(
                         onBack = {
                             if (backStack.size > 1) {
                                 backStack.removeLastOrNull()

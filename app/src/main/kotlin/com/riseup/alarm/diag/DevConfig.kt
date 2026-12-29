@@ -19,6 +19,8 @@ data class DevConfig(
     val squatTiltMaxDeg: Int = DEFAULT_SQUAT_TILT_MAX_DEG,
     val strideFactor: Float = DEFAULT_STRIDE_FACTOR,
     val headingSmoothSteps: Int = DEFAULT_HEADING_SMOOTH_STEPS,
+    val photoHammingMax: Int = DEFAULT_PHOTO_HAMMING_MAX,
+    val photoCorrMin: Float = DEFAULT_PHOTO_CORR_MIN,
 ) {
     fun clamped(): DevConfig = DevConfig(
         stepMinIntervalMs = stepMinIntervalMs.coerceIn(STEP_MIN_INTERVAL_MIN, STEP_MIN_INTERVAL_MAX),
@@ -34,6 +36,8 @@ data class DevConfig(
         squatTiltMaxDeg = squatTiltMaxDeg.coerceIn(SQUAT_TILT_MAX_MIN, SQUAT_TILT_MAX_MAX),
         strideFactor = clampFloat(strideFactor, DEFAULT_STRIDE_FACTOR, STRIDE_FACTOR_MIN, STRIDE_FACTOR_MAX),
         headingSmoothSteps = headingSmoothSteps.coerceIn(HEADING_SMOOTH_STEPS_MIN, HEADING_SMOOTH_STEPS_MAX),
+        photoHammingMax = photoHammingMax.coerceIn(PHOTO_HAMMING_MAX_MIN, PHOTO_HAMMING_MAX_MAX),
+        photoCorrMin = clampFloat(photoCorrMin, DEFAULT_PHOTO_CORR_MIN, PHOTO_CORR_MIN_MIN, PHOTO_CORR_MIN_MAX),
     )
 
     fun toKeyValueLines(): List<String> {
@@ -52,6 +56,8 @@ data class DevConfig(
             "SQUAT_TILT_MAX_DEG=${c.squatTiltMaxDeg}",
             "STRIDE_FACTOR=${formatDecimal(c.strideFactor, 2)}",
             "HEADING_SMOOTH_STEPS=${c.headingSmoothSteps}",
+            "PHOTO_HAMMING_MAX=${c.photoHammingMax}",
+            "PHOTO_CORR_MIN=${formatDecimal(c.photoCorrMin, 2)}",
         )
     }
 
@@ -107,6 +113,14 @@ data class DevConfig(
         const val DEFAULT_HEADING_SMOOTH_STEPS = 3
         const val HEADING_SMOOTH_STEPS_MIN = 1
         const val HEADING_SMOOTH_STEPS_MAX = 8
+
+        const val DEFAULT_PHOTO_HAMMING_MAX = 18
+        const val PHOTO_HAMMING_MAX_MIN = 4
+        const val PHOTO_HAMMING_MAX_MAX = 32
+
+        const val DEFAULT_PHOTO_CORR_MIN = 0.70f
+        const val PHOTO_CORR_MIN_MIN = 0.40f
+        const val PHOTO_CORR_MIN_MAX = 0.95f
 
         private fun clampFloat(value: Float, fallback: Float, min: Float, max: Float): Float {
             if (value.isNaN() || value.isInfinite()) return fallback

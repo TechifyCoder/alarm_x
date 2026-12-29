@@ -36,6 +36,8 @@ enum class AlarmValidationError(val code: String, val message: String) {
     E_TL_RANGE("E_TL_RANGE", "Timelapse must be 30 to 240 minutes."),
     E_QR_MISSING("E_QR_MISSING", "Scan your code first."),
     E_QR_LABEL("E_QR_LABEL", "Label must be 30 characters or fewer."),
+    E_PHOTO_MISSING("E_PHOTO_MISSING", "Take your place photos first."),
+    E_PHOTO_LABEL("E_PHOTO_LABEL", "Label must be 30 characters or fewer."),
 }
 
 fun validateAlarm(alarm: Alarm): AlarmValidationError? {
@@ -81,6 +83,14 @@ fun validateAlarm(alarm: Alarm): AlarmValidationError? {
                 }
                 if (mission.label.length > QR_LABEL_MAX_LENGTH) {
                     return AlarmValidationError.E_QR_LABEL
+                }
+            }
+            is MissionConfig.Photo -> {
+                if (mission.photoId.isBlank()) {
+                    return AlarmValidationError.E_PHOTO_MISSING
+                }
+                if (mission.label.length > PHOTO_LABEL_MAX_LENGTH) {
+                    return AlarmValidationError.E_PHOTO_LABEL
                 }
             }
         }

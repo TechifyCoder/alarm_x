@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.riseup.alarm.data.MathsDifficulty
 import com.riseup.alarm.data.MissionConfig
+import com.riseup.alarm.data.PHOTO_DEFAULT_LABEL
 import com.riseup.alarm.data.QR_DEFAULT_LABEL
 import com.riseup.alarm.data.RunningMode
 import com.riseup.alarm.diag.AppLog
@@ -40,6 +41,10 @@ fun resolveMissionConfigOrFallback(
     is MissionConfig.Qr -> {
         logError(ERROR_MISSION_FALLBACK)
         QR_FALLBACK_MATHS_CONFIG
+    }
+    is MissionConfig.Photo -> {
+        logError(ERROR_MISSION_FALLBACK)
+        PHOTO_FALLBACK_MATHS_CONFIG
     }
 }
 
@@ -108,6 +113,17 @@ object MissionRegistry {
         )
     }
 
+    private val photoRunner: MissionRunner = { config, startProgressJson, onProgress, onComplete ->
+        val photoConfig = config as? MissionConfig.Photo
+            ?: MissionConfig.Photo(label = PHOTO_DEFAULT_LABEL, photoId = "")
+        PhotoMissionRunner(
+            config = photoConfig,
+            startProgressJson = startProgressJson,
+            onProgress = onProgress,
+            onComplete = onComplete,
+        )
+    }
+
     fun runnerFor(config: MissionConfig): MissionRunner = when (config) {
         is MissionConfig.Maths -> mathsRunner
         is MissionConfig.Squats -> squatsRunner
@@ -116,5 +132,6 @@ object MissionRegistry {
             RunningMode.STRAIGHT -> straightRunningRunner
         }
         is MissionConfig.Qr -> qrRunner
+        is MissionConfig.Photo -> photoRunner
     }
 }

@@ -599,4 +599,42 @@
     <string name="action_close">Close</string>
     <string name="error_qr_missing">Scan your code first.</string>
     <string name="error_qr_label">Label must be 30 characters or fewer.</string>
+
+    <string name="mission_photo">Photo</string>
+    <string name="mission_photo_picker_title">Photo of a place</string>
+    <string name="mission_photo_desc">Take a photo of a spot far from your bed.</string>
+    <string name="summary_photo">Photo, %1$s</string>
+    <string name="photo_default_label">Place</string>
+    <string name="photo_register_step_1">Take photo 1 of 2</string>
+    <string name="photo_register_step_2">Take photo 2 of 2</string>
+    <string name="photo_register_hint">Take two photos of the same place from slightly different spots.</string>
+    <string name="photo_retake">Retake</string>
+    <string name="photo_ref_label_1">Photo 1</string>
+    <string name="photo_ref_label_2">Photo 2</string>
+    <string name="photo_label_field">Place label</string>
+    <string name="photo_save_place">Save place</string>
+    <string name="photo_camera_rationale">Riseup uses the camera to capture your place photos. Nothing is uploaded.</string>
+    <string name="photo_camera_denied">Photo matching needs the camera permission.</string>
+    <string name="photo_save_failed">Could not save photos. Please try again.</string>
+    <string name="photo_mission_title">Take a photo of: %1$s</string>
+    <string name="photo_take_button">Take photo</string>
+    <string name="photo_checking">Checking photo...</string>
+    <string name="photo_dark_or_blank">Photo is too dark or blank.</string>
+    <string name="photo_score_match">Match: %1$d%%</string>
+    <string name="photo_score_needs">Needs %1$d%%</string>
+    <string name="photo_mismatch_hint">This does not look like %1$s. Stand where you took the first photo.</string>
+    <string name="error_photo_missing">Take your place photos first.</string>
+    <string name="error_photo_label">Label must be 30 characters or fewer.</string>
+
+    <string name="devcfg_photo_hamming_max">PHOTO_HAMMING_MAX</string>
+    <string name="devcfg_photo_corr_min">PHOTO_CORR_MIN</string>
+    <string name="title_photo_lab">Photo Lab</string>
+    <string name="photo_lab_empty">Add a photo mission to an alarm to test matching here.</string>
+    <string name="photo_lab_select_mission">Chosen mission</string>
+    <string name="photo_lab_hamming">Hamming: %1$d / %2$d</string>
+    <string name="photo_lab_correlation">Correlation: %1$s / %2$s</string>
+    <string name="photo_lab_pass">Pass</string>
+    <string name="photo_lab_fail">Fail</string>
+    <string name="photo_lab_thresholds_title">Photo matching thresholds</string>
+    <string name="photo_lab_missing_refs">Reference photos are missing on disk.</string>
 </resources>

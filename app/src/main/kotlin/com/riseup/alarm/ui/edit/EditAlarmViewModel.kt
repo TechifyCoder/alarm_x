@@ -437,6 +437,8 @@ class EditAlarmViewModel(
         AlarmValidationError.E_MISSION_PARAM,
         AlarmValidationError.E_QR_MISSING,
         AlarmValidationError.E_QR_LABEL,
+        AlarmValidationError.E_PHOTO_MISSING,
+        AlarmValidationError.E_PHOTO_LABEL,
         -> ValidationSection.MISSIONS
         AlarmValidationError.E_PREP_RANGE,
         AlarmValidationError.E_PREP_RANGE_TL,

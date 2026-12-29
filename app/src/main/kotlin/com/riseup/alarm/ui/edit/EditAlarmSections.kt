@@ -526,6 +526,10 @@ internal fun localizedMissionSummary(mission: MissionConfig): String = when (mis
         R.string.summary_qr,
         mission.label.ifBlank { stringResource(R.string.qr_default_label) },
     )
+    is MissionConfig.Photo -> stringResource(
+        R.string.summary_photo,
+        mission.label.ifBlank { stringResource(R.string.photo_default_label) },
+    )
 }
 
 @Composable

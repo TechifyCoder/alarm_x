@@ -520,3 +520,36 @@ fun QrOutlineIcon(
         drawLine(tint, Offset(w * 0.68f, h * 0.82f), Offset(w * 0.82f, h * 0.82f), strokeWidth, StrokeCap.Round)
     }
 }
+
+/** Rounded-outline camera/photo mission icon drawn directly in Compose. */
+@Composable
+fun PhotoOutlineIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(IconSize)) {
+        val strokeWidth = IconStrokeWidth.toPx()
+        val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val w = size.width
+        val h = size.height
+        // Outer camera body
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.14f, h * 0.28f),
+            size = Size(w * 0.72f, h * 0.52f),
+            cornerRadius = CornerRadius(w * 0.10f, w * 0.10f),
+            style = stroke,
+        )
+        // Top viewfinder bump
+        drawLine(tint, Offset(w * 0.34f, h * 0.28f), Offset(w * 0.40f, h * 0.18f), strokeWidth, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.40f, h * 0.18f), Offset(w * 0.60f, h * 0.18f), strokeWidth, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.60f, h * 0.18f), Offset(w * 0.66f, h * 0.28f), strokeWidth, StrokeCap.Round)
+        // Lens circle
+        drawCircle(
+            color = tint,
+            radius = w * 0.15f,
+            center = Offset(w * 0.50f, h * 0.54f),
+            style = stroke,
+        )
+    }
+}

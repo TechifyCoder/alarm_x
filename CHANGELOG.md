@@ -2,6 +2,22 @@
 
 All notable changes to Riseup are documented here and kept in sync with `app/src/main/assets/version_history.json`. See [docs/RELEASE_NOTES_RULE.md](docs/RELEASE_NOTES_RULE.md).
 
+## [0.3.6] - 2026-12-29
+### Added
+- [verified] Added MissionConfig.Photo(label, photoId), PhotoStorage (private 320 px quality-80 ref1.jpg/ref2.jpg with mission/alarm delete cleanup), E_PHOTO_MISSING and E_PHOTO_LABEL validation, and PhotoOutlineIcon on Home cards.
+- [verified] Added pure-Kotlin PhotoMatcher (32x32 equalized grayscale, 64-bit dHash Hamming <= 18, 8x8 block Pearson correlation >= 0.70, dark/blank rejection with stdDev < 15 or mean < 25, Match percent and Needs threshold formatting).
+- [partial] Added PhotoCameraCapture, live 2-photo registration with Retake and 30-char label, PhotoMissionRunner (latest camera frame, unlimited retries, 40 s tap tracking, 3-try Maths MEDIUM x3 fallback), DevConfig PHOTO_HAMMING_MAX/PHOTO_CORR_MIN sliders, and Developer Photo Lab.
+- [verified] Added PhotoMissionTest covering synthetic identical/brightness/blur/random/rotated/dark/blank cases, 18/19 and 0.70/0.699 boundaries, folder deletion, 30/31-char labels, permission denied state, 40 s rule, and 3-try fallback recovery.
+
+### Changed
+- [verified] Updated MissionRegistry, AlarmDraft, EditAlarmViewModel, EditAlarmSections, EditAlarmScreen, HomeComponents, HomeScreen, MissionPickerSheet, SettingsScreen, RiseupNavigation, strings.xml, and README.md for 0.3.6.
+
+### Fixed
+
+### Known limits
+- [verified] Simple image math only: a photo of a picture of the place can pass, very similar places can pass, and lighting or furniture changes can reject the right place; QR is more reliable.
+- [partial] Real-phone 16-shot measurements (same spot, different room, low light, small angle), live CameraX capture, and hardware vibration could not be collected because no phone or emulator is attached.
+
 ## [0.3.5] - 2026-12-29
 ### Added
 - [verified] Added MissionConfig.Qr(label, codeHash) using SHA-256 hex (raw text never stored), E_QR_MISSING and E_QR_LABEL validation, QrOutlineIcon on Home cards, and com.google.zxing:core 3.6.0.

@@ -58,6 +58,8 @@ class DevConfigStore(
         squatTiltMaxDeg = prefs[KEY_SQUAT_TILT_MAX_DEG] ?: DevConfig.DEFAULT_SQUAT_TILT_MAX_DEG,
         strideFactor = prefs[KEY_STRIDE_FACTOR] ?: DevConfig.DEFAULT_STRIDE_FACTOR,
         headingSmoothSteps = prefs[KEY_HEADING_SMOOTH_STEPS] ?: DevConfig.DEFAULT_HEADING_SMOOTH_STEPS,
+        photoHammingMax = prefs[KEY_PHOTO_HAMMING_MAX] ?: DevConfig.DEFAULT_PHOTO_HAMMING_MAX,
+        photoCorrMin = prefs[KEY_PHOTO_CORR_MIN] ?: DevConfig.DEFAULT_PHOTO_CORR_MIN,
     ).clamped()
 
     private fun writeToPreferences(prefs: MutablePreferences, value: DevConfig) {
@@ -74,6 +76,8 @@ class DevConfigStore(
         prefs[KEY_SQUAT_TILT_MAX_DEG] = value.squatTiltMaxDeg
         prefs[KEY_STRIDE_FACTOR] = value.strideFactor
         prefs[KEY_HEADING_SMOOTH_STEPS] = value.headingSmoothSteps
+        prefs[KEY_PHOTO_HAMMING_MAX] = value.photoHammingMax
+        prefs[KEY_PHOTO_CORR_MIN] = value.photoCorrMin
     }
 
     companion object {
@@ -90,5 +94,7 @@ class DevConfigStore(
         private val KEY_SQUAT_TILT_MAX_DEG = intPreferencesKey("SQUAT_TILT_MAX_DEG")
         private val KEY_STRIDE_FACTOR = floatPreferencesKey("STRIDE_FACTOR")
         private val KEY_HEADING_SMOOTH_STEPS = intPreferencesKey("HEADING_SMOOTH_STEPS")
+        private val KEY_PHOTO_HAMMING_MAX = intPreferencesKey("PHOTO_HAMMING_MAX")
+        private val KEY_PHOTO_CORR_MIN = floatPreferencesKey("PHOTO_CORR_MIN")
     }
 }

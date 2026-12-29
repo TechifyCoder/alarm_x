@@ -64,6 +64,7 @@ import com.riseup.alarm.data.formatLockUntilTime
 import com.riseup.alarm.data.validateAlarm
 import java.time.ZoneId
 import com.riseup.alarm.diag.AppLog
+import com.riseup.alarm.missions.PhotoStorage
 import com.riseup.alarm.missions.QrMissionRunner
 import com.riseup.alarm.reliability.buildAppDetailsIntent
 import com.riseup.alarm.reliability.launchIntentWithAppDetailsFallback
@@ -71,6 +72,11 @@ import com.riseup.alarm.ui.icons.ArrowBackOutlineIcon
 import com.riseup.alarm.ui.settings.ReliabilityGateDialog
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -140,7 +146,18 @@ fun EditAlarmScreen(
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                EditAlarmEvent.Saved -> onBack()
+                EditAlarmEvent.Saved -> {
+                    val filesDir = context.filesDir
+                    CoroutineScope(NonCancellable + Dispatchers.IO).launch {
+                        val allAlarms = runCatching { AppContainer.alarmRepository.observeAll().first() }
+                            .getOrDefault(emptyList())
+                        PhotoStorage.pruneUnreferencedPhotoFolders(
+                            filesDir = filesDir,
+                            referencedPhotoIds = PhotoStorage.collectReferencedPhotoIds(allAlarms),
+                        )
+                    }
+                    onBack()
+                }
             }
         }
     }
@@ -500,6 +517,15 @@ fun EditAlarmScreen(
                 Button(
                     onClick = {
                         showDiscardDialog = false
+                        val filesDir = context.filesDir
+                        CoroutineScope(NonCancellable + Dispatchers.IO).launch {
+                            val allAlarms = runCatching { AppContainer.alarmRepository.observeAll().first() }
+                                .getOrDefault(emptyList())
+                            PhotoStorage.pruneUnreferencedPhotoFolders(
+                                filesDir = filesDir,
+                                referencedPhotoIds = PhotoStorage.collectReferencedPhotoIds(allAlarms),
+                            )
+                        }
                         onBack()
                     },
                     modifier = Modifier.defaultMinSize(minHeight = 56.dp),
@@ -553,6 +579,8 @@ private fun localizedValidationError(error: AlarmValidationError): String = stri
         AlarmValidationError.E_TL_RANGE -> R.string.error_tl_range
         AlarmValidationError.E_QR_MISSING -> R.string.error_qr_missing
         AlarmValidationError.E_QR_LABEL -> R.string.error_qr_label
+        AlarmValidationError.E_PHOTO_MISSING -> R.string.error_photo_missing
+        AlarmValidationError.E_PHOTO_LABEL -> R.string.error_photo_label
     },
 )
 

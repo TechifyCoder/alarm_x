@@ -83,6 +83,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     onOpenDiagnostics: () -> Unit = {},
     onOpenSensorLab: () -> Unit = {},
+    onOpenPhotoLab: () -> Unit = {},
     onOpenReliability: () -> Unit = {},
     onOpenTimelapseTest: () -> Unit = {},
     onOpenTimelapseEmergencyExit: () -> Unit = {},
@@ -868,6 +869,23 @@ fun SettingsScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.title_sensor_lab),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textPrimary,
+                        )
+                        ChevronRightOutlineIcon(tint = colors.textMuted)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(onClick = onOpenPhotoLab)
+                            .padding(vertical = RiseupSpacing.Space8),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.title_photo_lab),
                             style = MaterialTheme.typography.bodyLarge,
                             color = colors.textPrimary,
                         )
