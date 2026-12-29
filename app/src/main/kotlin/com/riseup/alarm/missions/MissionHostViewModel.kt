@@ -42,6 +42,7 @@ class MissionHostViewModel(
     private val logError: (String) -> Unit = { code -> AppLog.log("E", "MissionHost", code) },
     private val onRelapseCompleted: (suspend () -> Unit)? = null,
     private val onWakeCheckMissionCompleted: (suspend () -> Unit)? = null,
+    private val onStartMissedCompleted: (suspend () -> Unit)? = null,
     private val clockMillis: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
@@ -128,6 +129,7 @@ class MissionHostViewModel(
             when (reduction.session.ringReason) {
                 RingReason.RELAPSE -> onRelapseCompleted?.invoke()
                 RingReason.WAKE_CHECK -> onWakeCheckMissionCompleted?.invoke()
+                RingReason.START_MISSED -> onStartMissedCompleted?.invoke()
                 RingReason.ALARM -> Unit
             }
         }
@@ -139,6 +141,7 @@ class MissionHostViewModel(
             sessionRepository: SessionRepository,
             onRelapseCompleted: (suspend () -> Unit)? = null,
             onWakeCheckMissionCompleted: (suspend () -> Unit)? = null,
+            onStartMissedCompleted: (suspend () -> Unit)? = null,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -147,6 +150,7 @@ class MissionHostViewModel(
                     sessionRepository = sessionRepository,
                     onRelapseCompleted = onRelapseCompleted,
                     onWakeCheckMissionCompleted = onWakeCheckMissionCompleted,
+                    onStartMissedCompleted = onStartMissedCompleted,
                 ) as T
         }
     }

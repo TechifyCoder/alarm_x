@@ -256,7 +256,13 @@ fun MonitorStatusScreen(
                     )
                     if (timelapseSnap.cameraFallbackMessageVisible) {
                         Text(
-                            text = stringResource(R.string.timelapse_camera_fallback),
+                            text = stringResource(
+                                if (timelapseSnap.cameraFallbackIsError) {
+                                    R.string.tl_start_camera_not_working
+                                } else {
+                                    R.string.timelapse_camera_fallback
+                                },
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.danger,
                             textAlign = TextAlign.Center,

@@ -105,7 +105,9 @@ object MissionUiBus {
  * Normal alarms use [alarmTimeoutSec] clamped to `20..120`.
  */
 fun effectiveMissionTimeoutSec(alarmTimeoutSec: Int, ringReason: RingReason): Int = when (ringReason) {
-    RingReason.ALARM -> alarmTimeoutSec.coerceIn(MISSION_TIMEOUT_SEC_RANGE)
+    RingReason.ALARM,
+    RingReason.START_MISSED,
+    -> alarmTimeoutSec.coerceIn(MISSION_TIMEOUT_SEC_RANGE)
     RingReason.RELAPSE,
     RingReason.WAKE_CHECK,
     -> DEFAULT_MISSION_TIMEOUT_SEC

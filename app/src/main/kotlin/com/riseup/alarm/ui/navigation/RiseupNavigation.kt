@@ -37,6 +37,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
+import com.riseup.alarm.engine.TimelapseStartNotifier
 import com.riseup.alarm.engine.WakeWaitAndCheckNotifier
 import com.riseup.alarm.missions.MissionHostScreen
 import com.riseup.alarm.session.EndReason
@@ -101,6 +102,9 @@ fun RiseupNavigation(
         if (session.state != SessionState.WAKE_CHECK) {
             WakeWaitAndCheckNotifier.cancelWakeCheckNotification(context)
         }
+        if (session.state != SessionState.TL_START) {
+            TimelapseStartNotifier.cancelNotification(context)
+        }
         when (session.state) {
             SessionState.RINGING -> {
                 if (backStack.lastOrNull() != RingingRoute) {
@@ -163,6 +167,12 @@ fun RiseupNavigation(
                 if (backStack.lastOrNull() != WakeCheckPromptRoute) {
                     backStack.clear()
                     backStack.add(WakeCheckPromptRoute)
+                }
+            }
+            SessionState.TL_START -> {
+                if (backStack.lastOrNull() != TimelapseSetupRoute) {
+                    backStack.clear()
+                    backStack.add(TimelapseSetupRoute)
                 }
             }
             SessionState.IDLE,
@@ -288,6 +298,7 @@ fun RiseupNavigation(
                     last != PrepRoute &&
                     last != MonitorPlaceholderRoute &&
                     last != WakeupCheckRoute &&
+                    !(last == TimelapseSetupRoute && !timelapseSnap.isTestMode) &&
                     backStack.size > 1
                 ) {
                     backStack.removeLastOrNull()
@@ -444,6 +455,7 @@ fun RiseupNavigation(
                 }
                 entry<TimelapseSetupRoute> {
                     TimelapseSetupScreen(
+                        session = session,
                         isTestMode = timelapseSnap.isTestMode,
                         onStartCapture = {
                             if (backStack.lastOrNull() != StudyStandRoute) {

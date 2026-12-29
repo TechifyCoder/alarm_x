@@ -53,6 +53,7 @@ fun resolveRingStartMillis(session: AlarmSession): Long =
 fun initialAudioModeForReason(ringReason: RingReason): AudioMode = when (ringReason) {
     RingReason.ALARM,
     RingReason.RELAPSE,
+    RingReason.START_MISSED,
     -> AudioMode.NORMAL
     RingReason.WAKE_CHECK -> AudioMode.EXTRA_LOUD
 }

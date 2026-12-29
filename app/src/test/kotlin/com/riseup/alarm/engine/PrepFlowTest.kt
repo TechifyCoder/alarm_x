@@ -62,12 +62,13 @@ class PrepFlowTest {
         assertEquals(0, clampPrepMinutes(0))
         assertEquals(1, clampPrepMinutes(1))
         assertEquals(20, clampPrepMinutes(20))
-        assertEquals(20, clampPrepMinutes(21))
+        assertEquals(30, clampPrepMinutes(30))
+        assertEquals(30, clampPrepMinutes(31))
 
         assertEquals(now, computePrepEndsAt(now, 0))
         assertEquals(now + 60_000L, computePrepEndsAt(now, 1))
-        assertEquals(now + 20 * 60_000L, computePrepEndsAt(now, 20))
-        assertEquals(now + 20 * 60_000L, computePrepEndsAt(now, 21))
+        assertEquals(now + 30 * 60_000L, computePrepEndsAt(now, 30))
+        assertEquals(now + 30 * 60_000L, computePrepEndsAt(now, 31))
 
         assertEquals("01:00", formatPrepCountdownMmSs(60_000L))
         assertEquals("01:00", formatPrepCountdownMmSs(59_990L))
@@ -75,7 +76,7 @@ class PrepFlowTest {
         assertEquals("00:40", formatPrepCountdownMmSs(40_000L))
         assertEquals("00:00", formatPrepCountdownMmSs(0L))
         assertEquals("00:00", formatPrepCountdownMmSs(-1_500L))
-        assertEquals("20:00", formatPrepCountdownMmSs(20 * 60_000L))
+        assertEquals("30:00", formatPrepCountdownMmSs(30 * 60_000L))
     }
 
     @Test

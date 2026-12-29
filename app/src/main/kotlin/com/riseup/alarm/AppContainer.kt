@@ -21,12 +21,14 @@ import com.riseup.alarm.engine.AlarmSchedulerPort
 import com.riseup.alarm.engine.AndroidInactivityAlarmPort
 import com.riseup.alarm.engine.AndroidMonitorAlarmPort
 import com.riseup.alarm.engine.AndroidPrepAlarmPort
+import com.riseup.alarm.engine.AndroidTimelapseStartAlarmPort
 import com.riseup.alarm.engine.InactivityAlarmPort
 import com.riseup.alarm.engine.MonitorAlarmPort
 import com.riseup.alarm.engine.MonitorCoordinator
 import com.riseup.alarm.engine.MonitorService
 import com.riseup.alarm.engine.MonitorStateStore
 import com.riseup.alarm.engine.PrepAlarmPort
+import com.riseup.alarm.engine.PrepDebugOverrides
 import com.riseup.alarm.engine.PrepTransitionCoordinator
 import com.riseup.alarm.engine.RealAlarmScheduler
 import com.riseup.alarm.engine.RealReliabilityGate
@@ -37,6 +39,9 @@ import com.riseup.alarm.engine.SnoozeCoordinator
 import com.riseup.alarm.engine.SnoozeNotificationHelper
 import com.riseup.alarm.engine.SnoozeScheduler
 import com.riseup.alarm.engine.AndroidWakeUpCheckAlarmPort
+import com.riseup.alarm.engine.TimelapseStartAlarmPort
+import com.riseup.alarm.engine.TimelapseStartCoordinator
+import com.riseup.alarm.engine.TimelapseStartNotifier
 import com.riseup.alarm.engine.WakeUpCheckAlarmPort
 import com.riseup.alarm.engine.WakeUpCheckFlowCoordinator
 import com.riseup.alarm.engine.WakeWaitAndCheckNotifier
@@ -68,6 +73,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -129,6 +135,10 @@ object AppContainer {
     lateinit var wakeUpCheckAlarmPort: WakeUpCheckAlarmPort
         private set
     lateinit var wakeUpCheckFlowCoordinator: WakeUpCheckFlowCoordinator
+        private set
+    lateinit var timelapseStartAlarmPort: TimelapseStartAlarmPort
+        private set
+    lateinit var timelapseStartCoordinator: TimelapseStartCoordinator
         private set
     lateinit var shieldCoordinator: ShieldCoordinator
         private set
@@ -242,24 +252,12 @@ object AppContainer {
             startRingingService = { alarmId -> AlarmRingingService.start(appContext, alarmId) },
             onMonitorEnteredHook = { now, alarmId ->
                 wakeupCheckCoordinator.onMonitorStarted(now, alarmId)
-                val alarm = if (alarmId > 0L) alarmRepository.getById(alarmId) else null
-                if (alarm?.timelapseEnabled == true) {
-                    val hasCamPerm = ContextCompat.checkSelfPermission(
-                        appContext,
-                        Manifest.permission.CAMERA,
-                    ) == PackageManager.PERMISSION_GRANTED
-                    val camManager = appContext.getSystemService(Context.CAMERA_SERVICE) as? CameraManager
-                    val hasCamHw = runCatching { camManager?.cameraIdList?.isNotEmpty() == true }.getOrDefault(false)
-                    if (hasCamPerm && hasCamHw) {
-                        sessionRepository.apply(SessionEvent.SetMonitorMode(MonitorMode.STAND))
-                        TimelapseRuntime.beginAlarmStandSetup("tl_$now")
-                    } else {
-                        AppLog.log("E", "Timelapse", LOG_CAMERA_UNAVAILABLE)
-                        TimelapseRuntime.markCameraFallbackVisible(true)
-                        sessionRepository.apply(SessionEvent.SetMonitorMode(MonitorMode.SCREEN))
+                val currentSession = sessionRepository.session.value
+                if (currentSession.monitorMode != MonitorMode.STAND) {
+                    val alarm = if (alarmId > 0L) alarmRepository.getById(alarmId) else null
+                    if (alarm?.timelapseEnabled != true) {
+                        TimelapseRuntime.markCameraFallbackVisible(false)
                     }
-                } else {
-                    TimelapseRuntime.markCameraFallbackVisible(false)
                 }
             },
             onRelapseOrEndHook = {
@@ -276,6 +274,28 @@ object AppContainer {
                         TimelapseEncodeService.start(appContext, sid)
                     }
                 }
+            },
+        )
+        val androidTlStartPort = AndroidTimelapseStartAlarmPort(appContext)
+        timelapseStartAlarmPort = androidTlStartPort
+        timelapseStartCoordinator = TimelapseStartCoordinator(
+            sessionRepository = sessionRepository,
+            alarmPort = androidTlStartPort,
+            startRingingService = { alarmId -> AlarmRingingService.start(appContext, alarmId) },
+            onMonitorStarted = { startedAt, endsAt, alarmId ->
+                monitorCoordinator.onMonitorStarted(startedAt, endsAt, alarmId)
+            },
+            startWindowSecProvider = {
+                settingsStore.settings.first().tlStartWindowSec
+            },
+            timelapseMinutesProvider = {
+                AppConfig.TL_MIN_DEFAULT
+            },
+            onPostNotification = {
+                TimelapseStartNotifier.showNotification(appContext)
+            },
+            onCancelNotification = {
+                TimelapseStartNotifier.cancelNotification(appContext)
             },
         )
         val androidWakeUpCheckPort = AndroidWakeUpCheckAlarmPort(appContext)
@@ -304,6 +324,12 @@ object AppContainer {
             onCancelWakeCheckNotification = {
                 WakeWaitAndCheckNotifier.cancelWakeCheckNotification(appContext)
             },
+            startWindowSecProvider = {
+                settingsStore.settings.first().tlStartWindowSec
+            },
+            onStartTlWait = { deadlineMillis, _ ->
+                timelapseStartCoordinator.startTlWait(deadlineMillis = deadlineMillis)
+            },
         )
         prepTransitionCoordinator = PrepTransitionCoordinator(
             alarmRepository = alarmRepository,
@@ -323,6 +349,7 @@ object AppContainer {
             applyAfterPrep = { session ->
                 wakeUpCheckFlowCoordinator.applyAfterPrep(session)
             },
+            debugForceOneMinutePrepProvider = { PrepDebugOverrides.forceOneMinutePrep },
         )
         snoozeCoordinator = SnoozeCoordinator(
             sessionRepository = sessionRepository,
@@ -353,6 +380,14 @@ object AppContainer {
             onWakeCheckFailAndRing = { session ->
                 wakeUpCheckFlowCoordinator.onWakeCheckDeadlineExpired(
                     session.wakeCheckDeadline.takeIf { it > 0L },
+                )
+            },
+            onResumeTlStart = { session ->
+                timelapseStartCoordinator.resumeTlStart(session)
+            },
+            onTlStartMissedAndRing = { session ->
+                timelapseStartCoordinator.onTlStartDeadlineExpired(
+                    session.tlStartDeadline.takeIf { it > 0L },
                 )
             },
             onResumePrep = { session ->

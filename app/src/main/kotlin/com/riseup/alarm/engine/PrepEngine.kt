@@ -15,6 +15,9 @@ import com.riseup.alarm.session.SessionRepository
 import com.riseup.alarm.session.SessionState
 import java.util.Locale
 import kotlin.math.abs
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -23,6 +26,21 @@ const val PREP_CLOCK_JUMP_THRESHOLD_MS = 5_000L
 const val PREP_END_REQUEST_CODE = -301
 const val EXTRA_PREP_ENDS_AT = "prepEndsAt"
 private const val PREP_TAG = "Prep"
+
+/**
+ * In-memory debug override toggled from Developer menu: "Prep = 1 minute (debug)".
+ */
+object PrepDebugOverrides {
+    private val _forceOneMinutePrepFlow = MutableStateFlow(false)
+    val forceOneMinutePrepFlow: StateFlow<Boolean> = _forceOneMinutePrepFlow.asStateFlow()
+
+    val forceOneMinutePrep: Boolean
+        get() = _forceOneMinutePrepFlow.value
+
+    fun setForceOneMinutePrep(enabled: Boolean) {
+        _forceOneMinutePrepFlow.value = enabled
+    }
+}
 
 fun clampPrepMinutes(prepMinutes: Int): Int =
     prepMinutes.coerceIn(0, AppConfig.PREP_MAX_MINUTES)
@@ -124,6 +142,7 @@ data class PrepAlarmOptions(
     val prepMinutes: Int,
     val awakeMonitorEnabled: Boolean,
     val wakeUpCheckEnabled: Boolean = false,
+    val timelapseEnabled: Boolean = false,
 )
 
 class PrepTransitionCoordinator(
@@ -137,6 +156,7 @@ class PrepTransitionCoordinator(
     private val monitorDurationMinutesProvider: suspend () -> Int = { AppConfig.MONITOR_DEFAULT_MINUTES },
     private val onMonitorStarted: suspend (startedAt: Long, endsAt: Long, alarmId: Long) -> Unit = { _, _, _ -> },
     private val applyAfterPrep: (suspend (AlarmSession) -> Boolean)? = null,
+    private val debugForceOneMinutePrepProvider: () -> Boolean = { false },
 ) {
     private val mutex = Mutex()
 
@@ -159,6 +179,7 @@ class PrepTransitionCoordinator(
             prepMinutes = clampPrepMinutes(alarm.prepMinutes),
             awakeMonitorEnabled = alarm.awakeMonitorEnabled,
             wakeUpCheckEnabled = alarm.wakeUpCheckEnabled,
+            timelapseEnabled = alarm.timelapseEnabled,
         )
     }
 
@@ -166,7 +187,11 @@ class PrepTransitionCoordinator(
         val current = sessionRepository.refresh()
         if (current.state != SessionState.MISSIONS_DONE) return@withLock false
         val options = loadOptionsForSession(current.alarmId)
-        if (options.prepMinutes == 0 && !options.awakeMonitorEnabled && !options.wakeUpCheckEnabled) {
+        if (options.prepMinutes == 0 &&
+            !options.awakeMonitorEnabled &&
+            !options.wakeUpCheckEnabled &&
+            !options.timelapseEnabled
+        ) {
             return@withLock sessionRepository.apply(SessionEvent.Finish) is SessionReduction.Ok
         }
         false
@@ -202,8 +227,9 @@ class PrepTransitionCoordinator(
         val current = sessionRepository.refresh()
         if (current.state != SessionState.MISSIONS_DONE) return@withLock false
         val options = loadOptionsForSession(current.alarmId)
-        val safePrepMinutes = clampPrepMinutes(options.prepMinutes)
-        if (safePrepMinutes <= 0) return@withLock false
+        val clamped = clampPrepMinutes(options.prepMinutes)
+        if (clamped <= 0) return@withLock false
+        val safePrepMinutes = if (debugForceOneMinutePrepProvider()) 1 else clamped
 
         val prepEndsAt = computePrepEndsAt(clockMillis(), safePrepMinutes)
         val reduction = sessionRepository.apply(SessionEvent.StartPrep(prepEndsAt))
@@ -262,14 +288,14 @@ class PrepTransitionCoordinator(
             return false
         }
         prepAlarmPort.cancelPrepEnd()
-        if (playChimeAndWake) {
+        val options = loadOptionsForSession(current.alarmId)
+        if (playChimeAndWake || options.timelapseEnabled) {
             onPrepEndCue(current.alarmId)
         }
         val customHandler = applyAfterPrep
         if (customHandler != null) {
             return customHandler(current)
         }
-        val options = loadOptionsForSession(current.alarmId)
         val now = clockMillis()
         val endsAt = if (options.awakeMonitorEnabled) {
             computeMonitorEndsAt(now, monitorDurationMinutesProvider())

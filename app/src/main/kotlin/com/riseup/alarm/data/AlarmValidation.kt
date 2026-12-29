@@ -3,6 +3,7 @@ package com.riseup.alarm.data
 import com.riseup.alarm.AppConfig
 
 const val MAX_ALARM_LABEL_LENGTH = 40
+const val NON_TIMELAPSE_PREP_MAX_MINUTES = 20
 
 val EXTRA_LOUD_AFTER_SEC_RANGE = 20..120
 val RAMP_SECONDS_RANGE = 15..600
@@ -20,6 +21,7 @@ enum class AlarmValidationError(val code: String, val message: String) {
     E_NO_MISSION("E_NO_MISSION", "Add at least one mission."),
     E_TOO_MANY_MISSIONS("E_TOO_MANY_MISSIONS", "You can add up to 3 missions."),
     E_PREP_RANGE("E_PREP_RANGE", "Prep time must be 0 to 20 minutes."),
+    E_PREP_RANGE_TL("E_PREP_RANGE_TL", "Prep time must be 10 to 30 minutes."),
     E_MISSION_PARAM("E_MISSION_PARAM", "A mission setting is out of range."),
     E_EXTRA_LOUD_RANGE("E_EXTRA_LOUD_RANGE", "Extra loud time must be 20 to 120 seconds."),
     E_RAMP_RANGE("E_RAMP_RANGE", "Volume ramp must be 15 to 600 seconds."),
@@ -47,7 +49,11 @@ fun validateAlarm(alarm: Alarm): AlarmValidationError? {
     if (missions.size > AppConfig.MAX_MISSIONS) {
         return AlarmValidationError.E_TOO_MANY_MISSIONS
     }
-    if (alarm.prepMinutes !in 0..AppConfig.PREP_MAX_MINUTES) {
+    if (alarm.timelapseEnabled) {
+        if (alarm.prepMinutes !in AppConfig.TL_PREP_MIN..AppConfig.PREP_MAX_MINUTES) {
+            return AlarmValidationError.E_PREP_RANGE_TL
+        }
+    } else if (alarm.prepMinutes !in 0..NON_TIMELAPSE_PREP_MAX_MINUTES) {
         return AlarmValidationError.E_PREP_RANGE
     }
 

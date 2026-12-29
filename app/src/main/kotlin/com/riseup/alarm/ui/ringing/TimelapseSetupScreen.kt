@@ -3,6 +3,7 @@ package com.riseup.alarm.ui.ringing
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.StatFs
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -51,8 +52,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.riseup.alarm.AppContainer
 import com.riseup.alarm.R
 import com.riseup.alarm.diag.AppLog
+import com.riseup.alarm.engine.TL_START_CAMERA_MAX_TRIES
+import com.riseup.alarm.engine.formatTlStartCountdown
+import com.riseup.alarm.engine.tryOpenCameraWithRetries
+import com.riseup.alarm.session.AlarmSession
 import com.riseup.alarm.session.MonitorMode
 import com.riseup.alarm.session.SessionEvent
+import com.riseup.alarm.session.SessionState
 import com.riseup.alarm.timelapse.LOG_CAMERA_UNAVAILABLE
 import com.riseup.alarm.timelapse.TIMELAPSE_TEST_DURATION_SEC
 import com.riseup.alarm.timelapse.TimelapseRuntime
@@ -61,15 +67,24 @@ import com.riseup.alarm.timelapse.shouldAllowTimelapseStart
 import com.riseup.alarm.ui.edit.SelectableChip
 import com.riseup.alarm.ui.theme.RiseupSpacing
 import com.riseup.alarm.ui.theme.RiseupThemeTokens
+import kotlin.coroutines.resume
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 @Composable
 fun TimelapseSetupScreen(
+    session: AlarmSession,
     isTestMode: Boolean,
     onStartCapture: () -> Unit,
     onFallbackToScreen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isTlStartWait = !isTestMode && session.state == SessionState.TL_START
+    BackHandler(enabled = isTlStartWait) {
+        // Consume back during required Start timelapse gate; no dismiss.
+    }
+
     val colors = RiseupThemeTokens.colors
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -83,23 +98,29 @@ fun TimelapseSetupScreen(
         )
     }
     var cameraFailed by remember { mutableStateOf(false) }
+    var starting by remember { mutableStateOf(false) }
     var freeBytes by remember {
         mutableLongStateOf(
             runCatching { StatFs(context.filesDir.absolutePath).availableBytes }.getOrDefault(0L),
         )
+    }
+    var remainingMs by remember(session.tlStartDeadline) {
+        mutableLongStateOf((session.tlStartDeadline - System.currentTimeMillis()).coerceAtLeast(0L))
     }
 
     val freeMb = freeBytes / (1024L * 1024L)
     val enoughStorage = shouldAllowTimelapseStart(freeMb)
     val freeGbText = remember(freeBytes) { formatFreeStorageGb(freeBytes) }
 
-    val handleFallback: () -> Unit = {
+    suspend fun performCameraFallback() {
         AppLog.log("E", "TimelapseSetup", LOG_CAMERA_UNAVAILABLE)
-        TimelapseRuntime.markCameraFallbackVisible(true)
-        scope.launch {
+        TimelapseRuntime.markCameraFallbackVisible(visible = true, isError = true)
+        if (isTlStartWait) {
+            AppContainer.timelapseStartCoordinator.startTl(MonitorMode.SCREEN)
+        } else {
             AppContainer.sessionRepository.apply(SessionEvent.SetMonitorMode(MonitorMode.SCREEN))
-            onFallbackToScreen()
         }
+        onFallbackToScreen()
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -107,7 +128,8 @@ fun TimelapseSetupScreen(
     ) { granted ->
         hasPermission = granted
         if (!granted) {
-            handleFallback()
+            cameraFailed = true
+            scope.launch { performCameraFallback() }
         }
     }
 
@@ -115,6 +137,21 @@ fun TimelapseSetupScreen(
         freeBytes = runCatching { StatFs(context.filesDir.absolutePath).availableBytes }.getOrDefault(0L)
         if (!hasPermission) {
             permissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    LaunchedEffect(isTlStartWait, session.tlStartDeadline) {
+        if (!isTlStartWait || session.tlStartDeadline <= 0L) return@LaunchedEffect
+        var expiryDispatched = false
+        while (true) {
+            val remaining = (session.tlStartDeadline - System.currentTimeMillis()).coerceAtLeast(0L)
+            remainingMs = remaining
+            if (remaining <= 0L && !expiryDispatched) {
+                expiryDispatched = true
+                AppContainer.timelapseStartCoordinator.onTlStartDeadlineExpired(session.tlStartDeadline)
+                break
+            }
+            delay(250L)
         }
     }
 
@@ -128,11 +165,30 @@ fun TimelapseSetupScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = stringResource(R.string.timelapse_setup_title),
+            text = stringResource(
+                if (isTlStartWait) R.string.tl_start_title else R.string.timelapse_setup_title,
+            ),
             style = MaterialTheme.typography.titleLarge,
             color = colors.textPrimary,
             textAlign = TextAlign.Center,
         )
+        Text(
+            text = stringResource(
+                if (isTlStartWait) R.string.tl_start_body else R.string.timelapse_setup_hint,
+            ),
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (isTlStartWait) colors.textMuted else colors.textPrimary,
+            textAlign = TextAlign.Center,
+        )
+        if (isTlStartWait && session.tlStartDeadline > 0L) {
+            Text(
+                text = stringResource(R.string.tl_start_countdown, formatTlStartCountdown(remainingMs)),
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.danger,
+                textAlign = TextAlign.Center,
+            )
+        }
+
         Row(
             horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space8),
             verticalAlignment = Alignment.CenterVertically,
@@ -167,36 +223,52 @@ fun TimelapseSetupScreen(
                 }
                 LaunchedEffect(previewViewRef, useFrontCamera, hasPermission) {
                     val previewView = previewViewRef ?: return@LaunchedEffect
-                    val future = ProcessCameraProvider.getInstance(context)
-                    future.addListener(
-                        {
-                            try {
-                                val provider = future.get()
-                                boundProvider = provider
-                                val preferred = if (useFrontCamera) {
-                                    CameraSelector.DEFAULT_FRONT_CAMERA
-                                } else {
-                                    CameraSelector.DEFAULT_BACK_CAMERA
-                                }
-                                val selector = when {
-                                    provider.hasCamera(preferred) -> preferred
-                                    provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) -> CameraSelector.DEFAULT_BACK_CAMERA
-                                    provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) -> CameraSelector.DEFAULT_FRONT_CAMERA
-                                    else -> throw IllegalStateException("No camera")
-                                }
-                                val preview = Preview.Builder().build().also {
-                                    it.surfaceProvider = previewView.surfaceProvider
-                                }
-                                provider.unbindAll()
-                                provider.bindToLifecycle(lifecycleOwner, selector, preview)
-                            } catch (err: Exception) {
-                                AppLog.log("E", "TimelapseSetup", "$LOG_CAMERA_UNAVAILABLE ${err.javaClass.simpleName}")
-                                cameraFailed = true
-                                handleFallback()
-                            }
-                        },
-                        ContextCompat.getMainExecutor(context),
-                    )
+                    val opened = tryOpenCameraWithRetries(TL_START_CAMERA_MAX_TRIES) { attempt ->
+                        val success = suspendCancellableCoroutine<Boolean> { cont ->
+                            val future = ProcessCameraProvider.getInstance(context)
+                            future.addListener(
+                                {
+                                    try {
+                                        val provider = future.get()
+                                        boundProvider = provider
+                                        val preferred = if (useFrontCamera) {
+                                            CameraSelector.DEFAULT_FRONT_CAMERA
+                                        } else {
+                                            CameraSelector.DEFAULT_BACK_CAMERA
+                                        }
+                                        val selector = when {
+                                            provider.hasCamera(preferred) -> preferred
+                                            provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) -> CameraSelector.DEFAULT_BACK_CAMERA
+                                            provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) -> CameraSelector.DEFAULT_FRONT_CAMERA
+                                            else -> throw IllegalStateException("No camera")
+                                        }
+                                        val preview = Preview.Builder().build().also {
+                                            it.surfaceProvider = previewView.surfaceProvider
+                                        }
+                                        provider.unbindAll()
+                                        provider.bindToLifecycle(lifecycleOwner, selector, preview)
+                                        if (cont.isActive) cont.resume(true)
+                                    } catch (err: Exception) {
+                                        AppLog.log(
+                                            "W",
+                                            "TimelapseSetup",
+                                            "camera attempt $attempt failed ${err.javaClass.simpleName}",
+                                        )
+                                        if (cont.isActive) cont.resume(false)
+                                    }
+                                },
+                                ContextCompat.getMainExecutor(context),
+                            )
+                        }
+                        if (!success && attempt < TL_START_CAMERA_MAX_TRIES) {
+                            delay(250L)
+                        }
+                        success
+                    }
+                    if (!opened) {
+                        cameraFailed = true
+                        performCameraFallback()
+                    }
                 }
                 AndroidView(
                     factory = { ctx ->
@@ -216,21 +288,21 @@ fun TimelapseSetupScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = stringResource(R.string.timelapse_camera_permission_needed),
+                        text = stringResource(
+                            if (cameraFailed) {
+                                R.string.tl_start_camera_not_working
+                            } else {
+                                R.string.timelapse_camera_permission_needed
+                            },
+                        ),
                         style = MaterialTheme.typography.bodyLarge,
-                        color = colors.textMuted,
+                        color = if (cameraFailed) colors.danger else colors.textMuted,
                         textAlign = TextAlign.Center,
                     )
                 }
             }
         }
 
-        Text(
-            text = stringResource(R.string.timelapse_setup_hint),
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.textPrimary,
-            textAlign = TextAlign.Center,
-        )
         Text(
             text = stringResource(R.string.timelapse_storage_line, freeGbText),
             style = MaterialTheme.typography.labelMedium,
@@ -247,15 +319,46 @@ fun TimelapseSetupScreen(
         }
         Button(
             onClick = {
-                val duration = if (isTestMode) TIMELAPSE_TEST_DURATION_SEC else 0
-                TimelapseRuntime.startRecording(
-                    useFrontCamera = useFrontCamera,
-                    testDurationSec = duration,
-                    nowMillis = System.currentTimeMillis(),
-                )
-                onStartCapture()
+                val refreshedBytes = runCatching { StatFs(context.filesDir.absolutePath).availableBytes }.getOrDefault(0L)
+                freeBytes = refreshedBytes
+                val refreshedEnough = shouldAllowTimelapseStart(refreshedBytes / (1024L * 1024L))
+                if (!refreshedEnough) return@Button
+                if (!hasPermission) {
+                    permissionLauncher.launch(Manifest.permission.CAMERA)
+                    return@Button
+                }
+                if (cameraFailed || starting) return@Button
+
+                val now = System.currentTimeMillis()
+                if (isTlStartWait) {
+                    starting = true
+                    val sessionId = "tl_$now"
+                    TimelapseRuntime.requestOpenStudyStand(sessionId)
+                    scope.launch {
+                        val started = AppContainer.timelapseStartCoordinator.startTl(MonitorMode.STAND)
+                        if (started) {
+                            TimelapseRuntime.startRecording(
+                                useFrontCamera = useFrontCamera,
+                                testDurationSec = 0,
+                                nowMillis = now,
+                            )
+                            onStartCapture()
+                        } else {
+                            TimelapseRuntime.clearOpenStudyStandRequest()
+                            starting = false
+                        }
+                    }
+                } else {
+                    val duration = if (isTestMode) TIMELAPSE_TEST_DURATION_SEC else 0
+                    TimelapseRuntime.startRecording(
+                        useFrontCamera = useFrontCamera,
+                        testDurationSec = duration,
+                        nowMillis = now,
+                    )
+                    onStartCapture()
+                }
             },
-            enabled = hasPermission && !cameraFailed && enoughStorage,
+            enabled = enoughStorage && !cameraFailed && !starting,
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 56.dp),

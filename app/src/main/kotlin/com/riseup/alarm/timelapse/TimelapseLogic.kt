@@ -153,6 +153,7 @@ data class TimelapseUiSnapshot(
     val stoppedLowStorage: Boolean = false,
     val testEndsAtMs: Long = 0L,
     val cameraFallbackMessageVisible: Boolean = false,
+    val cameraFallbackIsError: Boolean = false,
     val openStudyStandRequested: Boolean = false,
 )
 
@@ -210,18 +211,20 @@ object TimelapseRuntime {
         )
     }
 
-    fun markCameraFallbackVisible(visible: Boolean) {
+    fun markCameraFallbackVisible(visible: Boolean, isError: Boolean = false) {
         _snapshot.value = _snapshot.value.copy(
             setupPending = false,
             isRecording = false,
             isTestMode = false,
             cameraFallbackMessageVisible = visible,
+            cameraFallbackIsError = visible && isError,
         )
     }
 
     fun stopSession() {
         _snapshot.value = TimelapseUiSnapshot(
             cameraFallbackMessageVisible = _snapshot.value.cameraFallbackMessageVisible,
+            cameraFallbackIsError = _snapshot.value.cameraFallbackIsError,
         )
     }
 

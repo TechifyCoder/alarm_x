@@ -15,6 +15,7 @@ import com.riseup.alarm.data.EXTRA_LOUD_AFTER_SEC_RANGE
 import com.riseup.alarm.data.MAX_MUTE_COUNT_RANGE
 import com.riseup.alarm.data.MISSION_TIMEOUT_SEC_RANGE
 import com.riseup.alarm.data.MissionConfig
+import com.riseup.alarm.data.NON_TIMELAPSE_PREP_MAX_MINUTES
 import com.riseup.alarm.data.PRE_RING_LOCK_OPTIONS
 import com.riseup.alarm.data.PreRingLockDebugOverride
 import com.riseup.alarm.data.RAMP_SECONDS_RANGE
@@ -341,7 +342,17 @@ class EditAlarmViewModel(
     }
 
     fun setTimelapseEnabled(enabled: Boolean) {
-        updateDraft(clearSection = ValidationSection.ADVANCED) { it.copy(timelapseEnabled = enabled) }
+        updateDraft(clearSection = ValidationSection.ADVANCED) { draft ->
+            val adjustedPrep = if (enabled) {
+                draft.prepMinutes.coerceIn(AppConfig.TL_PREP_MIN, AppConfig.PREP_MAX_MINUTES)
+            } else {
+                draft.prepMinutes.coerceIn(0, NON_TIMELAPSE_PREP_MAX_MINUTES)
+            }
+            draft.copy(
+                timelapseEnabled = enabled,
+                prepMinutes = adjustedPrep,
+            )
+        }
     }
 
     fun save() {
@@ -418,7 +429,9 @@ class EditAlarmViewModel(
         AlarmValidationError.E_TOO_MANY_MISSIONS,
         AlarmValidationError.E_MISSION_PARAM,
         -> ValidationSection.MISSIONS
-        AlarmValidationError.E_PREP_RANGE -> ValidationSection.AFTER_WAKEUP
+        AlarmValidationError.E_PREP_RANGE,
+        AlarmValidationError.E_PREP_RANGE_TL,
+        -> ValidationSection.AFTER_WAKEUP
         AlarmValidationError.E_EXTRA_LOUD_RANGE,
         AlarmValidationError.E_RAMP_RANGE,
         AlarmValidationError.E_MISSION_TIMEOUT_RANGE,

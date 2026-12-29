@@ -360,6 +360,7 @@ fun EditAlarmScreen(
                                 awakeMonitorEnabled = draft.awakeMonitorEnabled,
                                 onAwakeMonitorChange = { if (!isLocked) viewModel.setAwakeMonitorEnabled(it) },
                                 errorMessage = errorText.takeIf { uiState.validationSection == ValidationSection.AFTER_WAKEUP },
+                                timelapseEnabled = draft.timelapseEnabled,
                                 enabled = !isLocked,
                             )
                             SoundSection(
@@ -501,6 +502,7 @@ private fun localizedValidationError(error: AlarmValidationError): String = stri
         AlarmValidationError.E_NO_MISSION -> R.string.error_no_mission
         AlarmValidationError.E_TOO_MANY_MISSIONS -> R.string.error_too_many_missions
         AlarmValidationError.E_PREP_RANGE -> R.string.error_prep_range
+        AlarmValidationError.E_PREP_RANGE_TL -> R.string.error_prep_range_tl
         AlarmValidationError.E_MISSION_PARAM -> R.string.error_mission_param
         AlarmValidationError.E_EXTRA_LOUD_RANGE -> R.string.error_extra_loud_range
         AlarmValidationError.E_RAMP_RANGE -> R.string.error_ramp_range

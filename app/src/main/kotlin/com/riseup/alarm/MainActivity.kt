@@ -22,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.riseup.alarm.engine.AlarmRingingService
 import com.riseup.alarm.engine.EXTRA_FROM_ALARM
+import com.riseup.alarm.engine.EXTRA_FROM_TL_START
 import com.riseup.alarm.engine.EXTRA_FROM_WAKE_CHECK
 import com.riseup.alarm.engine.EXTRA_OPEN_TURN_OFF_SHEET
 import com.riseup.alarm.engine.WakeWaitUiActionBus
@@ -48,7 +49,9 @@ class MainActivity : ComponentActivity() {
 
     if (intent?.getBooleanExtra(EXTRA_FROM_ALARM, false) == true) {
       updateLockScreenState(ringingActive = true, wakeScreenSilently = false)
-    } else if (intent?.getBooleanExtra(EXTRA_FROM_WAKE_CHECK, false) == true) {
+    } else if (intent?.getBooleanExtra(EXTRA_FROM_WAKE_CHECK, false) == true ||
+      intent?.getBooleanExtra(EXTRA_FROM_TL_START, false) == true
+    ) {
       updateLockScreenState(ringingActive = false, wakeScreenSilently = true)
     }
     if (intent?.getBooleanExtra(EXTRA_OPEN_TURN_OFF_SHEET, false) == true) {
@@ -68,8 +71,9 @@ class MainActivity : ComponentActivity() {
       repeatOnLifecycle(Lifecycle.State.STARTED) {
         AppContainer.sessionRepository.session.collect { session ->
           val ringing = shouldKeepRinging(session.state)
-          val wakeCheck = session.state == SessionState.WAKE_CHECK
-          updateLockScreenState(ringingActive = ringing, wakeScreenSilently = wakeCheck)
+          val wakeScreen = session.state == SessionState.WAKE_CHECK ||
+            session.state == SessionState.TL_START
+          updateLockScreenState(ringingActive = ringing, wakeScreenSilently = wakeScreen)
           if (session.state == SessionState.WAKE_WAIT || session.state == SessionState.WAKE_CHECK) {
             stopRingingServiceIfRunning()
           }
@@ -102,7 +106,9 @@ class MainActivity : ComponentActivity() {
     setIntent(intent)
     if (intent.getBooleanExtra(EXTRA_FROM_ALARM, false)) {
       updateLockScreenState(ringingActive = true, wakeScreenSilently = false)
-    } else if (intent.getBooleanExtra(EXTRA_FROM_WAKE_CHECK, false)) {
+    } else if (intent.getBooleanExtra(EXTRA_FROM_WAKE_CHECK, false) ||
+      intent.getBooleanExtra(EXTRA_FROM_TL_START, false)
+    ) {
       updateLockScreenState(ringingActive = false, wakeScreenSilently = true)
     }
     if (intent.getBooleanExtra(EXTRA_OPEN_TURN_OFF_SHEET, false)) {
@@ -147,7 +153,9 @@ class MainActivity : ComponentActivity() {
       val ringingActive = shouldKeepRinging(session.state) ||
         intent?.getBooleanExtra(EXTRA_FROM_ALARM, false) == true
       val wakeScreenSilently = session.state == SessionState.WAKE_CHECK ||
-        intent?.getBooleanExtra(EXTRA_FROM_WAKE_CHECK, false) == true
+        session.state == SessionState.TL_START ||
+        intent?.getBooleanExtra(EXTRA_FROM_WAKE_CHECK, false) == true ||
+        intent?.getBooleanExtra(EXTRA_FROM_TL_START, false) == true
       updateLockScreenState(ringingActive = ringingActive, wakeScreenSilently = wakeScreenSilently)
     }
   }

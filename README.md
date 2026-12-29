@@ -1,6 +1,6 @@
 # Riseup
 
-Android app for Riseup (`com.riseup.alarm`, version `0.3.2`, versionCode `37`), built with Kotlin, Jetpack Compose, Material 3, Navigation 3, Room (KSP, database version `3`), kotlinx-serialization-json, DataStore Preferences, WorkManager (`androidx.work:work-runtime-ktx:2.12.0`), CameraX (`1.7.0`), and `lifecycle-service` (`2.10.0`). During missions, alarm sound and vibration always pause at task start and stay paused while the user keeps interacting within `alarm.missionTimeoutSec` (`20..120`, default `40` s; `40` s for relapse and wake-check); if no action happens past the deadline, the sound returns in the current mode without resetting mission progress, and pauses again on the next action.
+Android app for Riseup (`com.riseup.alarm`, version `0.3.3`, versionCode `38`), built with Kotlin, Jetpack Compose, Material 3, Navigation 3, Room (KSP, database version `3`), kotlinx-serialization-json, DataStore Preferences, WorkManager (`androidx.work:work-runtime-ktx:2.12.0`), CameraX (`1.7.0`), and `lifecycle-service` (`2.10.0`). Alarms with timelapse enabled use a 10 to 30 minute prep window and transition automatically after prep (and after Wake Up Check if enabled) into a required "Start timelapse" countdown gate backed by an exact deadline alarm and high-importance full-screen notification; missing the start window re-rings with the alarm's own missions and returns directly to the start window when finished.
 
 ## Rules
 
@@ -10,9 +10,8 @@ Android app for Riseup (`com.riseup.alarm`, version `0.3.2`, versionCode `37`), 
 
 ## HOW TO TEST
 
-a. Alarm with Maths x3, time limit 40 s. Fire a test alarm and tap Start mission. Expected: sound stops.
-b. Tap the keypad every 20 s for 2 minutes. Expected: silence all the time.
-c. Stop for 40 s. Expected: the alarm rings again.
-d. Tap a key. Expected: silence again, solved count unchanged.
-e. Lock the phone at 30 s and wait. Expected: it rings at 40 s.
-f. Repeat with a Running mission (steps). Expected: steps keep it quiet.
+a. Alarm with timelapse on, prep 10 min (debug: use a 1 minute override), Maths x1. Fire a test alarm and finish the mission.
+b. At prep end. Expected: chime and the "Ready to start?" screen with the countdown.
+c. Wait 2 minutes without tapping. Expected: the alarm rings with the original mission.
+d. Finish it. Expected: the start screen again.
+e. Tap "Start timelapse". Expected: the stand screen starts recording.

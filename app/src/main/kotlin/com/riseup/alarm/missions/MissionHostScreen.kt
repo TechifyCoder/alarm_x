@@ -60,6 +60,9 @@ fun MissionHostScreen(
             onWakeCheckMissionCompleted = {
                 AppContainer.wakeUpCheckFlowCoordinator.applyAfterPrep()
             },
+            onStartMissedCompleted = {
+                AppContainer.timelapseStartCoordinator.startTlWait()
+            },
         ),
     ),
 ) {

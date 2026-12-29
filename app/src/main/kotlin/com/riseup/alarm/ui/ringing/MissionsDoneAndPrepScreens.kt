@@ -76,6 +76,10 @@ fun MissionsDoneScreen(
             AppContainer.wakeUpCheckFlowCoordinator.applyAfterPrep(session)
             return@LaunchedEffect
         }
+        if (session.state == SessionState.MISSIONS_DONE && session.ringReason == RingReason.START_MISSED) {
+            AppContainer.timelapseStartCoordinator.startTlWait()
+            return@LaunchedEffect
+        }
         val loaded = withContext(Dispatchers.IO) {
             AppContainer.prepTransitionCoordinator.loadOptionsForSession(session.alarmId)
         }
@@ -83,7 +87,8 @@ fun MissionsDoneScreen(
         if (session.state == SessionState.MISSIONS_DONE &&
             loaded.prepMinutes == 0 &&
             !loaded.awakeMonitorEnabled &&
-            !loaded.wakeUpCheckEnabled
+            !loaded.wakeUpCheckEnabled &&
+            !loaded.timelapseEnabled
         ) {
             val finished = AppContainer.prepTransitionCoordinator.applyImmediateFinishIfNoPrepOrMonitor()
             if (finished) {

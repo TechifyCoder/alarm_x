@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.riseup.alarm.AppConfig
 import com.riseup.alarm.R
+import com.riseup.alarm.data.NON_TIMELAPSE_PREP_MAX_MINUTES
 import com.riseup.alarm.data.MAX_ALARM_LABEL_LENGTH
 import com.riseup.alarm.data.MathsDifficulty
 import com.riseup.alarm.data.MissionConfig
@@ -505,25 +506,36 @@ internal fun AfterWakeupSection(
     awakeMonitorEnabled: Boolean,
     onAwakeMonitorChange: (Boolean) -> Unit,
     errorMessage: String?,
+    timelapseEnabled: Boolean = false,
     enabled: Boolean = true,
 ) {
     val colors = RiseupThemeTokens.colors
+    val minPrep = if (timelapseEnabled) AppConfig.TL_PREP_MIN else 0
+    val maxPrep = if (timelapseEnabled) AppConfig.PREP_MAX_MINUTES else NON_TIMELAPSE_PREP_MAX_MINUTES
+    val clampedPrep = prepMinutes.coerceIn(minPrep, maxPrep)
     SectionCard(title = stringResource(R.string.section_after_wakeup)) {
         Text(
-            text = if (prepMinutes == 0) {
+            text = if (clampedPrep == 0 && !timelapseEnabled) {
                 stringResource(R.string.prep_time_none)
             } else {
-                stringResource(R.string.prep_time_minutes, prepMinutes)
+                stringResource(R.string.prep_time_minutes, clampedPrep)
             },
             style = MaterialTheme.typography.bodyLarge,
             color = colors.textPrimary,
         )
+        if (timelapseEnabled) {
+            Text(
+                text = stringResource(R.string.prep_helper_timelapse),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.textMuted,
+            )
+        }
         Slider(
-            value = prepMinutes.coerceIn(0, AppConfig.PREP_MAX_MINUTES).toFloat(),
+            value = clampedPrep.toFloat(),
             onValueChange = { onPrepMinutesChange(it.roundToInt()) },
             enabled = enabled,
-            valueRange = 0f..AppConfig.PREP_MAX_MINUTES.toFloat(),
-            steps = AppConfig.PREP_MAX_MINUTES - 1,
+            valueRange = minPrep.toFloat()..maxPrep.toFloat(),
+            steps = (maxPrep - minPrep - 1).coerceAtLeast(0),
             colors = SliderDefaults.colors(
                 thumbColor = colors.accent,
                 activeTrackColor = colors.accent,

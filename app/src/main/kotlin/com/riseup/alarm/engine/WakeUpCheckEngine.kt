@@ -8,6 +8,7 @@ import android.os.Build
 import com.riseup.alarm.AppConfig
 import com.riseup.alarm.data.Alarm
 import com.riseup.alarm.data.AlarmRepository
+import com.riseup.alarm.data.SettingsStore
 import com.riseup.alarm.data.WAKE_UP_CHECK_WAIT_OPTIONS
 import com.riseup.alarm.diag.AppLog
 import com.riseup.alarm.session.AlarmSession
@@ -50,6 +51,7 @@ object WakeWaitDebugOverrides {
 
 sealed interface AfterPrepDecision {
     data class StartWakeWait(val endsAtMillis: Long) : AfterPrepDecision
+    data class StartTlWait(val deadlineMillis: Long) : AfterPrepDecision
     data class StartMonitor(val monitorEndsAtMillis: Long) : AfterPrepDecision
     data object Finish : AfterPrepDecision
 }
@@ -59,6 +61,7 @@ fun decideAfterPrep(
     nowMillis: Long,
     monitorDurationMinutes: Int = AppConfig.MONITOR_DEFAULT_MINUTES,
     debugForceOneMinuteWait: Boolean = WakeWaitDebugOverrides.forceOneMinuteWait,
+    startWindowSec: Int = AppConfig.TL_START_WINDOW_SEC,
 ): AfterPrepDecision = decideAfterPrep(
     wakeUpCheckEnabled = alarm.wakeUpCheckEnabled,
     wakeUpCheckWaitMin = alarm.wakeUpCheckWaitMin,
@@ -66,6 +69,8 @@ fun decideAfterPrep(
     nowMillis = nowMillis,
     monitorDurationMinutes = monitorDurationMinutes,
     debugForceOneMinuteWait = debugForceOneMinuteWait,
+    timelapseEnabled = alarm.timelapseEnabled,
+    startWindowSec = startWindowSec,
 )
 
 fun decideAfterPrep(
@@ -75,6 +80,8 @@ fun decideAfterPrep(
     nowMillis: Long,
     monitorDurationMinutes: Int = AppConfig.MONITOR_DEFAULT_MINUTES,
     debugForceOneMinuteWait: Boolean = false,
+    timelapseEnabled: Boolean = false,
+    startWindowSec: Int = AppConfig.TL_START_WINDOW_SEC,
 ): AfterPrepDecision = when {
     wakeUpCheckEnabled -> {
         val waitMinutes = when {
@@ -83,6 +90,13 @@ fun decideAfterPrep(
             else -> 5
         }
         AfterPrepDecision.StartWakeWait(nowMillis + waitMinutes.toLong() * 60_000L)
+    }
+    timelapseEnabled -> {
+        val safeWindowSec = startWindowSec.coerceIn(
+            SettingsStore.MIN_TL_START_WINDOW_SEC,
+            SettingsStore.MAX_TL_START_WINDOW_SEC,
+        )
+        AfterPrepDecision.StartTlWait(nowMillis + safeWindowSec.toLong() * 1_000L)
     }
     awakeMonitorEnabled -> AfterPrepDecision.StartMonitor(
         computeMonitorEndsAt(nowMillis, monitorDurationMinutes),
@@ -207,6 +221,8 @@ class WakeUpCheckFlowCoordinator(
     private val onCancelWakeWaitNotification: () -> Unit = {},
     private val onPostWakeCheckNotification: () -> Unit = {},
     private val onCancelWakeCheckNotification: () -> Unit = {},
+    private val startWindowSecProvider: suspend () -> Int = { AppConfig.TL_START_WINDOW_SEC },
+    private val onStartTlWait: suspend (deadlineMillis: Long, alarmId: Long) -> Boolean = { _, _ -> false },
 ) {
     private val mutex = Mutex()
 
@@ -237,6 +253,13 @@ class WakeUpCheckFlowCoordinator(
                     logInfo("WAKE_WAIT started endsAt=${decision.endsAtMillis}")
                 }
                 ok
+            }
+            is AfterPrepDecision.StartTlWait -> {
+                alarmPort.cancelWakeWaitEnd()
+                alarmPort.cancelWakeCheckDeadline()
+                onCancelWakeWaitNotification()
+                onCancelWakeCheckNotification()
+                onStartTlWait(decision.deadlineMillis, current.alarmId)
             }
             is AfterPrepDecision.StartMonitor -> {
                 val ok = sessionRepository.apply(SessionEvent.StartMonitor(decision.monitorEndsAtMillis)) is SessionReduction.Ok
@@ -323,6 +346,7 @@ class WakeUpCheckFlowCoordinator(
     private suspend fun resolveNextAfterCheckUnlocked(current: AlarmSession): Boolean {
         val now = clockMillis()
         val monitorMinutes = monitorDurationMinutesProvider()
+        val startWindowSec = startWindowSecProvider()
         val alarm = if (current.alarmId > 0L) alarmRepository.getById(current.alarmId) else null
         val decision = if (alarm != null) {
             decideAfterPrep(
@@ -331,6 +355,8 @@ class WakeUpCheckFlowCoordinator(
                 awakeMonitorEnabled = alarm.awakeMonitorEnabled,
                 nowMillis = now,
                 monitorDurationMinutes = monitorMinutes,
+                timelapseEnabled = alarm.timelapseEnabled,
+                startWindowSec = startWindowSec,
             )
         } else if (current.alarmId == TEST_ALARM_ID) {
             decideAfterPrep(
@@ -344,6 +370,7 @@ class WakeUpCheckFlowCoordinator(
             AfterPrepDecision.Finish
         }
         return when (decision) {
+            is AfterPrepDecision.StartTlWait -> onStartTlWait(decision.deadlineMillis, current.alarmId)
             is AfterPrepDecision.StartMonitor -> {
                 val ok = sessionRepository.apply(SessionEvent.StartMonitor(decision.monitorEndsAtMillis)) is SessionReduction.Ok
                 if (ok) {
@@ -410,6 +437,7 @@ class WakeUpCheckFlowCoordinator(
             nowMillis = nowMillis,
             monitorDurationMinutes = monitorMinutes,
             debugForceOneMinuteWait = debugForceOneMinuteProvider(),
+            startWindowSec = startWindowSecProvider(),
         )
     }
 }

@@ -53,6 +53,7 @@ import com.riseup.alarm.engine.AlarmWatchdogScheduler
 import com.riseup.alarm.engine.INACTIVITY_LIMIT_MAX
 import com.riseup.alarm.engine.INACTIVITY_LIMIT_MIN
 import com.riseup.alarm.engine.MonitorPrefs
+import com.riseup.alarm.engine.PrepDebugOverrides
 import com.riseup.alarm.engine.RingingDebugOverrides
 import com.riseup.alarm.engine.WakeWaitDebugOverrides
 import com.riseup.alarm.engine.SCREEN_OFF_LIMIT_MAX
@@ -683,6 +684,67 @@ fun SettingsScreen(
                         ),
                     )
                 }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_tl_start_window_label),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.textPrimary,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = RiseupSpacing.Space12),
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(RiseupSpacing.Space4),
+                    ) {
+                        val startWindowSec = userSettings.tlStartWindowSec
+                        IconButton(
+                            onClick = {
+                                heightScope.launch {
+                                    AppContainer.settingsStore.setTlStartWindowSec(startWindowSec - 30)
+                                }
+                            },
+                            enabled = startWindowSec > SettingsStore.MIN_TL_START_WINDOW_SEC,
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                        ) {
+                            MinusOutlineIcon(
+                                tint = if (startWindowSec > SettingsStore.MIN_TL_START_WINDOW_SEC) {
+                                    colors.textPrimary
+                                } else {
+                                    colors.textMuted
+                                },
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.settings_tl_start_window_value, startWindowSec),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textPrimary,
+                        )
+                        IconButton(
+                            onClick = {
+                                heightScope.launch {
+                                    AppContainer.settingsStore.setTlStartWindowSec(startWindowSec + 30)
+                                }
+                            },
+                            enabled = startWindowSec < SettingsStore.MAX_TL_START_WINDOW_SEC,
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                        ) {
+                            PlusOutlineIcon(
+                                tint = if (startWindowSec < SettingsStore.MAX_TL_START_WINDOW_SEC) {
+                                    colors.textPrimary
+                                } else {
+                                    colors.textMuted
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
         Surface(
@@ -1099,6 +1161,7 @@ private fun WakeWaitDeveloperControls() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val forceOneMin by WakeWaitDebugOverrides.forceOneMinuteWaitFlow.collectAsStateWithLifecycle()
+    val forceOneMinPrep by PrepDebugOverrides.forceOneMinutePrepFlow.collectAsStateWithLifecycle()
     val skipDoneMsg = stringResource(R.string.developer_skip_wake_wait_done)
     val skipNoneMsg = stringResource(R.string.developer_skip_wake_wait_none)
 
@@ -1148,6 +1211,37 @@ private fun WakeWaitDeveloperControls() {
         Switch(
             checked = forceOneMin,
             onCheckedChange = { enabled -> WakeWaitDebugOverrides.setForceOneMinuteWait(enabled) },
+            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.onAccent,
+                checkedTrackColor = colors.accent,
+                checkedBorderColor = colors.accent,
+                uncheckedThumbColor = colors.textMuted,
+                uncheckedTrackColor = colors.surfaceHigh,
+                uncheckedBorderColor = colors.outline,
+            ),
+        )
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .padding(vertical = RiseupSpacing.Space8),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.developer_prep_one_min),
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.textPrimary,
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = RiseupSpacing.Space12),
+        )
+        Switch(
+            checked = forceOneMinPrep,
+            onCheckedChange = { enabled -> PrepDebugOverrides.setForceOneMinutePrep(enabled) },
             modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
             colors = SwitchDefaults.colors(
                 checkedThumbColor = colors.onAccent,

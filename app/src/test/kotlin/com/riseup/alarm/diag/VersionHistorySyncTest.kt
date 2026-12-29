@@ -173,6 +173,7 @@ class VersionHistorySyncTest {
         35 -> "0.3.0"
         36 -> "0.3.1"
         37 -> "0.3.2"
+        38 -> "0.3.3"
         else -> error("Unmapped versionCode: $code")
     }
 

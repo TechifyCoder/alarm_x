@@ -100,6 +100,8 @@
     <string name="error_no_mission">Add at least one mission.</string>
     <string name="error_too_many_missions">You can add up to 3 missions.</string>
     <string name="error_prep_range">Prep time must be 0 to 20 minutes.</string>
+    <string name="error_prep_range_tl">Prep time must be 10 to 30 minutes.</string>
+    <string name="prep_helper_timelapse">Time to get ready. 10 to 30 min.</string>
     <string name="error_mission_param">A mission setting is out of range.</string>
     <string name="error_save_blocked">Alarm cannot be saved right now.</string>
     <string name="mission_empty_hint">No missions added yet.</string>
@@ -540,7 +542,16 @@
     <string name="settings_timelapse_interval_label">Timelapse interval (s)</string>
     <string name="settings_timelapse_frame_size_label">Frame size</string>
     <string name="settings_keep_original_frames_label">Keep original frames</string>
+    <string name="settings_tl_start_window_label">Start window</string>
+    <string name="settings_tl_start_window_value">%1$d s</string>
     <string name="developer_timelapse_1min_test">Timelapse 1-minute test</string>
+    <string name="developer_prep_one_min">Prep = 1 minute (debug)</string>
+    <string name="notification_channel_tl_start">Timelapse start</string>
+    <string name="tl_start_notif_body">Start your timelapse</string>
+    <string name="tl_start_title">Ready to start?</string>
+    <string name="tl_start_body">Put your phone on a stand. Then tap Start timelapse.</string>
+    <string name="tl_start_countdown">Alarm rings again in %1$s</string>
+    <string name="tl_start_camera_not_working">Camera is not working. Using screen checks.</string>
 
     <string name="notification_channel_timelapse_encode">Timelapse video</string>
     <string name="timelapse_encode_notif_progress">Making your timelapse %1$d%%</string>

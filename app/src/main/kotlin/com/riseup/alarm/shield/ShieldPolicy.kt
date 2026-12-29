@@ -66,6 +66,7 @@ fun isEnforcedSessionState(state: SessionState): Boolean = when (state) {
     SessionState.SNOOZED,
     SessionState.WAKE_WAIT,
     SessionState.WAKE_CHECK,
+    SessionState.TL_START,
     SessionState.COMPLETED,
     SessionState.INTERRUPTED,
     -> false

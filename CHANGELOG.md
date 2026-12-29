@@ -2,6 +2,21 @@
 
 All notable changes to Riseup are documented here and kept in sync with `app/src/main/assets/version_history.json`. See [docs/RELEASE_NOTES_RULE.md](docs/RELEASE_NOTES_RULE.md).
 
+## [0.3.3] - 2026-12-29
+### Added
+- [verified] Added AppConfig.TL_PREP_MIN (10), TL_START_WINDOW_SEC (120), TL_MIN_DEFAULT (30), SettingsStore.tlStartWindowSec (60 to 300 s), AlarmValidationError.E_PREP_RANGE_TL, and Settings Start window controls.
+- [verified] Added SessionState.TL_START, AlarmSession.tlStartDeadline, RingReason.START_MISSED, and SessionEvents StartTlWait, TlStarted, and TlStartMissed in SessionReducer.
+- [verified] Added TimelapseStartEngine, TlStartReceiver exact deadline alarm, TimelapseStartNotifier high-importance full-screen prompt, RecoveryCoordinator TL_START resume or re-ring recovery, and TimelapsePrepStartTest.
+
+### Changed
+- [verified] Raised AppConfig.PREP_MAX_MINUTES to 30, updated Create/Edit prep slider to 10 to 30 min with helper when timelapse is on and 0 to 20 min when off.
+- [verified] Updated decideAfterPrep to route timelapse alarms (after Wake Up Check if on) to StartTlWait, re-ring missed deadlines with original missions skipping prep, and turned TimelapseSetupScreen into the required Start timelapse gate with 3-try camera SCREEN fallback.
+
+### Fixed
+
+### Known limits
+- [partial] On-device prep-end chime and screen wake, lock-screen fullScreenIntent display, TlStartReceiver wakeup timing, and 3-try CameraX failure fallback require a connected Android phone.
+
 ## [0.3.2] - 2026-12-29
 ### Added
 - [verified] Added MissionSoundTimerEngine, SessionEvent.MissionTouch, and MissionActivityClock.touchEvents for immediate re-pausing and 5 s throttled touch persistence.

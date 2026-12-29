@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.riseup.alarm.AppConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -29,6 +30,7 @@ data class UserSettings(
     val timelapseIntervalSec: Int = SettingsStore.DEFAULT_TIMELAPSE_INTERVAL_SEC,
     val timelapseFrameSize: Int = SettingsStore.DEFAULT_TIMELAPSE_FRAME_SIZE,
     val keepOriginalFrames: Boolean = false,
+    val tlStartWindowSec: Int = SettingsStore.DEFAULT_TL_START_WINDOW_SEC,
 )
 
 class SettingsStore(
@@ -53,6 +55,8 @@ class SettingsStore(
                 prefs[KEY_TIMELAPSE_FRAME_SIZE] ?: DEFAULT_TIMELAPSE_FRAME_SIZE,
             ),
             keepOriginalFrames = prefs[KEY_KEEP_ORIGINAL_FRAMES] ?: false,
+            tlStartWindowSec = (prefs[KEY_TL_START_WINDOW_SEC] ?: DEFAULT_TL_START_WINDOW_SEC)
+                .coerceIn(MIN_TL_START_WINDOW_SEC, MAX_TL_START_WINDOW_SEC),
         )
     }
 
@@ -114,6 +118,13 @@ class SettingsStore(
         }
     }
 
+    suspend fun setTlStartWindowSec(seconds: Int) {
+        val clamped = seconds.coerceIn(MIN_TL_START_WINDOW_SEC, MAX_TL_START_WINDOW_SEC)
+        dataStore.edit { prefs ->
+            prefs[KEY_TL_START_WINDOW_SEC] = clamped
+        }
+    }
+
     suspend fun syncEmergencyMonth(currentMonthKey: String): UserSettings {
         var latest = UserSettings()
         dataStore.edit { prefs ->
@@ -145,6 +156,8 @@ class SettingsStore(
                     prefs[KEY_TIMELAPSE_FRAME_SIZE] ?: DEFAULT_TIMELAPSE_FRAME_SIZE,
                 ),
                 keepOriginalFrames = prefs[KEY_KEEP_ORIGINAL_FRAMES] ?: false,
+                tlStartWindowSec = (prefs[KEY_TL_START_WINDOW_SEC] ?: DEFAULT_TL_START_WINDOW_SEC)
+                    .coerceIn(MIN_TL_START_WINDOW_SEC, MAX_TL_START_WINDOW_SEC),
             )
         }
         return latest
@@ -190,6 +203,10 @@ class SettingsStore(
         const val FRAME_SIZE_960 = 960
         const val DEFAULT_TIMELAPSE_FRAME_SIZE = FRAME_SIZE_960
 
+        const val MIN_TL_START_WINDOW_SEC = 60
+        const val MAX_TL_START_WINDOW_SEC = 300
+        const val DEFAULT_TL_START_WINDOW_SEC = AppConfig.TL_START_WINDOW_SEC
+
         fun normalizeTimelapseFrameSize(value: Int): Int =
             if (value == FRAME_SIZE_640) FRAME_SIZE_640 else FRAME_SIZE_960
 
@@ -204,5 +221,6 @@ class SettingsStore(
         private val KEY_TIMELAPSE_INTERVAL_SEC = intPreferencesKey("timelapse_interval_sec")
         private val KEY_TIMELAPSE_FRAME_SIZE = intPreferencesKey("timelapse_frame_size")
         private val KEY_KEEP_ORIGINAL_FRAMES = booleanPreferencesKey("keep_original_frames")
+        private val KEY_TL_START_WINDOW_SEC = intPreferencesKey("tl_start_window_sec")
     }
 }

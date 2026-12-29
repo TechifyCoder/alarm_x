@@ -18,6 +18,8 @@ sealed interface BootRecoveryAction {
     data object WakeWaitEndAndPrompt : BootRecoveryAction
     data object ResumeWakeCheck : BootRecoveryAction
     data object WakeCheckFailAndRing : BootRecoveryAction
+    data object ResumeTlStart : BootRecoveryAction
+    data object TlStartMissedAndRing : BootRecoveryAction
     data object ResumePrep : BootRecoveryAction
     data object FinishOrMonitor : BootRecoveryAction
     data object InterruptAndRelapse : BootRecoveryAction
@@ -58,6 +60,12 @@ fun decideBootRecovery(
             BootRecoveryAction.WakeCheckFailAndRing
         }
 
+        SessionState.TL_START -> if (nowMillis < session.tlStartDeadline) {
+            BootRecoveryAction.ResumeTlStart
+        } else {
+            BootRecoveryAction.TlStartMissedAndRing
+        }
+
         SessionState.PREP -> if (nowMillis < session.prepEndsAt) {
             BootRecoveryAction.ResumePrep
         } else {
@@ -89,6 +97,8 @@ class RecoveryCoordinator(
     private val onWakeWaitEndAndPrompt: (suspend (AlarmSession) -> Unit)? = null,
     private val onResumeWakeCheck: ((AlarmSession) -> Unit)? = null,
     private val onWakeCheckFailAndRing: (suspend (AlarmSession) -> Unit)? = null,
+    private val onResumeTlStart: ((AlarmSession) -> Unit)? = null,
+    private val onTlStartMissedAndRing: (suspend (AlarmSession) -> Unit)? = null,
     private val onResumePrep: (suspend (AlarmSession) -> Unit)? = null,
     private val onFinishOrMonitor: (suspend (AlarmSession) -> Unit)? = null,
     private val onInterruptAndRelapse: (suspend (AlarmSession) -> Unit)? = null,
@@ -142,6 +152,17 @@ class RecoveryCoordinator(
                     handler(session)
                 } else {
                     logInfo("TODO executor action=WakeCheckFailAndRing")
+                }
+            }
+            BootRecoveryAction.ResumeTlStart -> {
+                onResumeTlStart?.invoke(session)
+            }
+            BootRecoveryAction.TlStartMissedAndRing -> {
+                val handler = onTlStartMissedAndRing
+                if (handler != null) {
+                    handler(session)
+                } else {
+                    logInfo("TODO executor action=TlStartMissedAndRing")
                 }
             }
             BootRecoveryAction.ResumePrep -> {
@@ -229,6 +250,19 @@ class RecoveryCoordinator(
                     recoveryScope.launch { handler(session) }
                 } else {
                     logInfo("TODO executor action=WakeCheckFailAndRing")
+                }
+            }
+            BootRecoveryAction.ResumeTlStart -> {
+                if (session != null) {
+                    onResumeTlStart?.invoke(session)
+                }
+            }
+            BootRecoveryAction.TlStartMissedAndRing -> {
+                val handler = onTlStartMissedAndRing
+                if (handler != null && session != null) {
+                    recoveryScope.launch { handler(session) }
+                } else {
+                    logInfo("TODO executor action=TlStartMissedAndRing")
                 }
             }
             BootRecoveryAction.ResumePrep -> {
