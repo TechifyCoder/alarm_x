@@ -610,19 +610,24 @@ class TimelapseAutoStopAndEmergencyTest {
         override fun openSession(outputFile: File, width: Int, height: Int, bitrateBps: Int): FrameEncodeSession =
             object : FrameEncodeSession {
                 private val out = ByteArrayOutputStream()
-                override fun encodeFrame(bitmap: EncodedBitmapHandle, ptsUs: Long) {
+                override fun submitFrame(bitmap: EncodedBitmapHandle, presentationTimeUs: Long) {
                     out.write(1)
                 }
-                override fun finish(): File {
+                override fun finish() {
                     outputFile.writeBytes(out.toByteArray() + ByteArray(32) { 7 })
-                    return outputFile
                 }
-                override fun release() = Unit
+                override fun abort() = Unit
             }
         override fun verifyDurationMs(outputFile: File): Long = 100L
-        override fun publishVideo(cacheFile: File, displayName: String): PublishResult =
-            PublishResult(uriString = "file://${cacheFile.absolutePath}", savedFilePath = cacheFile.absolutePath)
-        override fun cleanupOrphanedPending() = Unit
+        override fun publishVideo(
+            cacheFile: File,
+            displayName: String,
+            isCancelled: () -> Boolean,
+        ): PublishedVideoResult = PublishedVideoResult(
+            uriString = "file://${cacheFile.absolutePath}",
+            savedFilePath = cacheFile.absolutePath,
+        )
+        override fun cleanupPendingGalleryRows() = Unit
     }
 
     private fun resolveRepoRoot(): File {

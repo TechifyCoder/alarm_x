@@ -405,9 +405,10 @@ class MonitorCoordinator(
                 relapsed = true
             }
         }
-        if (finishedSession != null) {
+        val completed = finishedSession
+        if (completed != null) {
             onRelapseOrEndHook()
-            finishedSession?.let { onMonitorCompletedHook(it) }
+            onMonitorCompletedHook(completed)
             return true
         }
         if (relapsed) {
